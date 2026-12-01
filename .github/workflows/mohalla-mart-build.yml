@@ -1,4 +1,5 @@
-name: Mohalla Mart Android APK
+
+name: Mohalla Mart Build
 
 on:
   workflow_dispatch:
@@ -21,9 +22,6 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-
-      - name: Create Android platform
-        run: flutter create . --platforms=android
 
       - name: Install dependencies
         run: flutter pub get
