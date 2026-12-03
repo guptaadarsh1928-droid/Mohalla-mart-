@@ -21,11 +21,10 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          
+
       - name: Create Android platform
-        
-       run: flutter create --project-name mohalla_mart --platforms=android .
-        
+        run: flutter create --project-name mohalla_mart --platforms=android .
+
       - name: Install dependencies
         run: flutter pub get
 
