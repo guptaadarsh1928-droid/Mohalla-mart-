@@ -14,32 +14,16 @@ class MohallaMart extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Mohalla Mart',
       theme: ThemeData(
-        primarySwatch: Colors.orange,
-        scaffoldBackgroundColor: Colors.white,
+        colorSchemeSeed: Colors.orange,
+        useMaterial3: true,
       ),
       home: const HomePage(),
     );
   }
 }
 
-class HomePage extends StatefulWidget {
+class HomePage extends StatelessWidget {
   const HomePage({super.key});
-
-  @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  int cartCount = 0;
-
-  final products = [
-    ['🥛', 'Milk', '₹30'],
-    ['🍞', 'Bread', '₹40'],
-    ['🍚', 'Rice', '₹60'],
-    ['🥔', 'Potato', '₹25'],
-    ['🍎', 'Apple', '₹120'],
-    ['🥚', 'Eggs', '₹70'],
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -47,18 +31,7 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         backgroundColor: Colors.orange,
         foregroundColor: Colors.white,
-        title: const Text(
-          'Mohalla Mart',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Center(
-              child: Text('🛒 $cartCount'),
-            ),
-          ),
-        ],
+        title: const Text('Mohalla Mart'),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -68,76 +41,34 @@ class _HomePageState extends State<HomePage> {
             const Text(
               'Welcome to Mohalla Mart!',
               style: TextStyle(
-                fontSize: 23,
+                fontSize: 22,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
-            const Text('Your local grocery store'),
-            const SizedBox(height: 18),
-            TextField(
+            const SizedBox(height: 15),
+            const Text('Grocery delivery at your doorstep'),
+            const SizedBox(height: 20),
+            const TextField(
               decoration: InputDecoration(
-                hintText: 'Search grocery products...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                hintText: 'Search grocery products',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 25),
             const Text(
-              'Popular Products',
+              'Our Categories',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: GridView.builder(
-                itemCount: products.length,
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  childAspectRatio: 0.85,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
-                itemBuilder: (context, index) {
-                  final product = products[index];
-                  return Card(
-                    elevation: 2,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          product[0],
-                          style: const TextStyle(fontSize: 40),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          product[1],
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(product[2]),
-                        const SizedBox(height: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              cartCount++;
-                            });
-                          },
-                          child: const Text('Add to Cart'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
+            const SizedBox(height: 15),
+            const Text('🥛 Dairy Products'),
+            const Text('🥦 Vegetables'),
+            const Text('🍎 Fruits'),
+            const Text('🍚 Grocery'),
+            const Text('🍪 Snacks'),
           ],
         ),
       ),
