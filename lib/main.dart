@@ -1,4 +1,5 @@
 
+
 import 'package:flutter/material.dart';
 
 void main() {
@@ -14,164 +15,158 @@ class MohallaMart extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Mohalla Mart',
       theme: ThemeData(
-        colorSchemeSeed: Colors.orange,
-        useMaterial3: true,
+        primarySwatch: Colors.orange,
+        scaffoldBackgroundColor: Colors.white,
       ),
-      home: const HomeScreen(),
+      home: const HomePage(),
     );
   }
 }
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomePageState extends State<HomePage> {
   int cartCount = 0;
-  String search = '';
 
-  final products = [
-    ['Aata 5kg', '₹220', '🌾'],
-    ['Rice 5kg', '₹280', '🍚'],
-    ['Milk 1L', '₹60', '🥛'],
-    ['Sugar 1kg', '₹48', '🧂'],
-    ['Potato 1kg', '₹30', '🥔'],
-    ['Onion 1kg', '₹40', '🧅'],
-    ['Cooking Oil 1L', '₹140', '🫗'],
-    ['Maggi Pack', '₹14', '🍜'],
+  final List<Map<String, dynamic>> products = [
+    {'name': 'Aata', 'price': 250, 'emoji': '🌾'},
+    {'name': 'Rice', 'price': 60, 'emoji': '🍚'},
+    {'name': 'Milk', 'price': 30, 'emoji': '🥛'},
+    {'name': 'Sugar', 'price': 45, 'emoji': '🧂'},
+    {'name': 'Oil', 'price': 150, 'emoji': '🫗'},
+    {'name': 'Potato', 'price': 30, 'emoji': '🥔'},
+    {'name': 'Tomato', 'price': 40, 'emoji': '🍅'},
+    {'name': 'Banana', 'price': 50, 'emoji': '🍌'},
   ];
 
   @override
   Widget build(BuildContext context) {
-    final filtered = products.where((p) =>
-        p[0].toLowerCase().contains(search.toLowerCase())).toList();
-
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.orange,
         foregroundColor: Colors.white,
         title: const Text(
-          'Mohalla Mart',
+          'Mohalla Mart 🛒',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Badge(
-              label: Text('$cartCount'),
-              child: const Icon(Icons.shopping_cart),
-            ),
+            child: Center(child: Text('Cart: $cartCount')),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'Khushi Vihar Colony, Lucknow',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            decoration: InputDecoration(
-              hintText: 'Search grocery products...',
-              prefixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              color: Colors.orange.shade50,
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Welcome to Mohalla Mart!',
+                    style: TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  SizedBox(height: 8),
+                  Text('Fresh Grocery at Your Doorstep'),
+                  SizedBox(height: 8),
+                  Text('📍 Khushi Vihar Colony, Lucknow'),
+                ],
               ),
             ),
-            onChanged: (value) => setState(() => search = value),
-          ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.orange.shade100,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Welcome to Mohalla Mart!',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Shop by Category',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
                 ),
-                Text('Your Local Grocery Store'),
-                SizedBox(height: 8),
-                Text('Fresh Grocery at Your Doorstep 🛵'),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'Shop by Category',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          const Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              Chip(label: Text('🥦 Vegetables')),
-              Chip(label: Text('🍎 Fruits')),
-              Chip(label: Text('🥛 Dairy')),
-              Chip(label: Text('🍚 Grocery')),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'Popular Products',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: filtered.length,
-            gridDelegate:
-                const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.85,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text('🌾 Grocery     🥛 Dairy     🥦 Vegetables'),
             ),
-            itemBuilder: (context, index) {
-              final p = filtered[index];
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(p[2], style: const TextStyle(fontSize: 38)),
-                      const SizedBox(height: 8),
-                      Text(p[0],
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold)),
-                      Text(p[1]),
-                      const SizedBox(height: 6),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.orange,
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Popular Products',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(12),
+              itemCount: products.length,
+              gridDelegate:
+                  const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 0.95,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemBuilder: (context, index) {
+                final product = products[index];
+
+                return Card(
+                  elevation: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          product['emoji'],
+                          style: const TextStyle(fontSize: 38),
                         ),
-                        onPressed: () {
-                          setState(() => cartCount++);
-                        },
-                        child: const Text('Add to Cart'),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          product['name'],
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 17,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text('₹${product['price']}'),
+                        const SizedBox(height: 8),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orange,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              cartCount++;
+                            });
+                          },
+                          child: const Text('ADD +'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
-        ],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
