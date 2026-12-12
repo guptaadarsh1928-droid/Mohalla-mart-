@@ -5,6 +5,10 @@ void main() {
   runApp(const MohallaMart());
 }
 
+const yellow = Color(0xFFF7E900);
+const green = Color(0xFF2E9E45);
+const cream = Color(0xFFFFFDEB);
+
 class MohallaMart extends StatelessWidget {
   const MohallaMart({super.key});
 
@@ -14,26 +18,24 @@ class MohallaMart extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        fontFamily: 'Roboto',
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFF7900),
-        ),
+        scaffoldBackgroundColor: cream,
+        colorScheme: ColorScheme.fromSeed(seedColor: green),
       ),
-      home: const MartHome(),
+      home: const HomePage(),
     );
   }
 }
 
-class MartHome extends StatefulWidget {
-  const MartHome({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
   @override
-  State<MartHome> createState() => _MartHomeState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _MartHomeState extends State<MartHome> {
-  int cartCount = 0;
-  int selectedTab = 0;
+class _HomePageState extends State<HomePage> {
+  int cart = 0;
+  int tab = 0;
   String search = '';
 
   final categories = [
@@ -48,60 +50,33 @@ class _MartHomeState extends State<MartHome> {
   ];
 
   final products = [
-    {
-      'name': 'Fresh Tomatoes',
-      'price': '₹30',
-      'unit': '500 g',
-      'image': 'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=400'
-    },
-    {
-      'name': 'Fresh Apples',
-      'price': '₹120',
-      'unit': '1 kg',
-      'image': 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=400'
-    },
-    {
-      'name': 'Fresh Milk',
-      'price': '₹30',
-      'unit': '500 ml',
-      'image': 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=400'
-    },
-    {
-      'name': 'Fresh Bananas',
-      'price': '₹40',
-      'unit': '1 dozen',
-      'image': 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=400'
-    },
-    {
-      'name': 'Fresh Carrots',
-      'price': '₹40',
-      'unit': '500 g',
-      'image': 'https://images.unsplash.com/photo-1445282768818-728615cc910a?w=400'
-    },
-    {
-      'name': 'Bread',
-      'price': '₹40',
-      'unit': '1 pack',
-      'image': 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400'
-    },
+    ['Fresh Apples', '₹120', '1 kg',
+      'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=400'],
+    ['Fresh Milk', '₹30', '500 ml',
+      'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=400'],
+    ['Fresh Bananas', '₹40', '1 dozen',
+      'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=400'],
+    ['Fresh Tomatoes', '₹30', '500 g',
+      'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=400'],
+    ['Fresh Carrots', '₹40', '500 g',
+      'https://images.unsplash.com/photo-1445282768818-728615cc910a?w=400'],
+    ['Fresh Bread', '₹40', '1 pack',
+      'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400'],
   ];
 
   @override
   Widget build(BuildContext context) {
     final filtered = products.where((p) =>
-      p['name']!.toLowerCase().contains(search.toLowerCase())
-    ).toList();
+      p[0].toLowerCase().contains(search.toLowerCase())).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F7),
       body: SafeArea(
         child: ListView(
           padding: EdgeInsets.zero,
           children: [
-
             // HEADER
             Container(
-              color: Colors.white,
+              color: yellow,
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,65 +84,48 @@ class _MartHomeState extends State<MartHome> {
                   Row(
                     children: [
                       const Icon(Icons.shopping_basket,
-                          color: Color(0xFFFF7900), size: 32),
+                          size: 34, color: Colors.black),
                       const SizedBox(width: 8),
                       const Expanded(
                         child: Text(
-                          'Mohalla Mart',
+                          'MOHALLA MART',
                           style: TextStyle(
-                            fontSize: 25,
+                            fontSize: 24,
                             fontWeight: FontWeight.w900,
-                            color: Color(0xFFFF7900),
+                            color: Colors.black,
                           ),
                         ),
                       ),
-                      CircleAvatar(
-                        backgroundColor: const Color(0xFFFFF0E3),
-                        child: IconButton(
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Profile coming soon')),
-                            );
-                          },
-                          icon: const Icon(Icons.person,
-                              color: Color(0xFFFF7900)),
-                        ),
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(Icons.person, size: 30),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  const Text('DELIVERY IN 14 MINUTES',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900, fontSize: 19)),
+                  const SizedBox(height: 5),
                   const Row(
                     children: [
-                      Icon(Icons.location_on,
-                          color: Color(0xFFFF7900)),
-                      SizedBox(width: 6),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('DELIVERING TO',
-                              style: TextStyle(fontSize: 10)),
-                          Text(
-                            'Khushi Vihar Colony, Lucknow',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
+                      Icon(Icons.location_on, size: 18),
+                      SizedBox(width: 4),
+                      Text('Khushi Vihar Colony, Lucknow',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
                     ],
                   ),
                   const SizedBox(height: 15),
                   TextField(
-                    onChanged: (value) {
-                      setState(() => search = value);
-                    },
+                    onChanged: (v) => setState(() => search = v),
                     decoration: InputDecoration(
                       hintText: 'Search for groceries...',
                       prefixIcon: const Icon(Icons.search),
                       filled: true,
-                      fillColor: const Color(0xFFF3F3F3),
+                      fillColor: Colors.white,
                       contentPadding: const EdgeInsets.all(14),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide.none,
                       ),
                     ),
@@ -176,63 +134,39 @@ class _MartHomeState extends State<MartHome> {
               ),
             ),
 
-            // DELIVERY STRIP
-            Container(
-              color: const Color(0xFFFFF0E3),
-              padding: const EdgeInsets.all(13),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.bolt, color: Color(0xFFFF7900)),
-                  SizedBox(width: 7),
-                  Text(
-                    'FAST DELIVERY  |  YOUR LOCAL GROCERY STORE',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11,
-                      color: Color(0xFF9B4A00),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // BANNER
+            // OFFER BANNER
             Padding(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.all(14),
               child: Container(
-                height: 175,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFFFF7900),
-                      Color(0xFFFFB347),
-                    ],
-                  ),
+                  color: green,
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                child: const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                child: const Row(
                   children: [
-                    Text('WELCOME TO MOHALLA MART',
-                        style: TextStyle(
-                            color: Colors.white, fontSize: 12)),
-                    SizedBox(height: 10),
-                    Text(
-                      'Fresh Grocery\nAt Your Doorstep!',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 27,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('SPECIAL OFFER',
+                              style: TextStyle(
+                                  color: yellow,
+                                  fontWeight: FontWeight.bold)),
+                          SizedBox(height: 8),
+                          Text('Fresh Grocery\nAt Your Doorstep!',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 23,
+                                fontWeight: FontWeight.w900,
+                              )),
+                          SizedBox(height: 8),
+                          Text('Shop now at Mohalla Mart',
+                              style: TextStyle(color: Colors.white)),
+                        ],
                       ),
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Your neighbourhood, your grocery store.',
-                      style: TextStyle(color: Colors.white),
-                    ),
+                    Text('🛒', style: TextStyle(fontSize: 65)),
                   ],
                 ),
               ),
@@ -241,11 +175,9 @@ class _MartHomeState extends State<MartHome> {
             // CATEGORIES
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                'Shop By Category',
-                style: TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.bold),
-              ),
+              child: Text('Shop by Category',
+                  style: TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w900)),
             ),
 
             GridView.builder(
@@ -256,55 +188,47 @@ class _MartHomeState extends State<MartHome> {
               gridDelegate:
                   const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 4,
-                childAspectRatio: 0.85,
+                childAspectRatio: .85,
                 crossAxisSpacing: 10,
-                mainAxisSpacing: 12,
+                mainAxisSpacing: 10,
               ),
-              itemBuilder: (context, index) {
+              itemBuilder: (context, i) {
                 return Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(categories[index][1],
+                      Text(categories[i][1],
                           style: const TextStyle(fontSize: 30)),
-                      const SizedBox(height: 7),
-                      Text(
-                        categories[index][0],
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600),
-                      ),
+                      const SizedBox(height: 6),
+                      Text(categories[i][0],
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold)),
                     ],
                   ),
                 );
               },
             ),
 
-            // PRODUCT TITLE
+            // PRODUCTS
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              padding: const EdgeInsets.all(16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Popular Products',
-                    style: TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  Text(
-                    '${filtered.length} items',
-                    style: const TextStyle(color: Colors.grey),
-                  ),
+                  const Text('Popular Products',
+                      style: TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.w900)),
+                  Text('${filtered.length} items'),
                 ],
               ),
             ),
 
-            // PRODUCTS
             GridView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               shrinkWrap: true,
@@ -313,18 +237,17 @@ class _MartHomeState extends State<MartHome> {
               gridDelegate:
                   const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                childAspectRatio: 0.68,
+                childAspectRatio: .67,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
               ),
-              itemBuilder: (context, index) {
-                final product = filtered[index];
-
+              itemBuilder: (context, i) {
+                final p = filtered[i];
                 return Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(17),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,64 +255,48 @@ class _MartHomeState extends State<MartHome> {
                       Expanded(
                         child: Center(
                           child: Image.network(
-                            product['image']!,
+                            p[3],
                             fit: BoxFit.contain,
-                            errorBuilder: (context, error, stack) =>
-                                const Icon(Icons.shopping_basket,
-                                    size: 65,
-                                    color: Color(0xFFFF7900)),
+                            errorBuilder: (_, __, ___) =>
+                                const Text('🛒',
+                                    style: TextStyle(fontSize: 65)),
                           ),
                         ),
                       ),
-                      Text(
-                        product['name']!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        product['unit']!,
-                        style: const TextStyle(
-                            color: Colors.grey, fontSize: 12),
-                      ),
-                      const SizedBox(height: 9),
+                      Text(p[0],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold)),
+                      Text(p[2],
+                          style: const TextStyle(
+                              color: Colors.grey, fontSize: 12)),
+                      const SizedBox(height: 8),
                       Row(
                         mainAxisAlignment:
                             MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            product['price']!,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 17),
-                          ),
-                          SizedBox(
-                            height: 34,
-                            child: ElevatedButton(
-                              onPressed: () {
-                                setState(() => cartCount++);
-                                ScaffoldMessenger.of(context)
-                                    .showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                        '${product['name']} added to cart'),
-                                    duration:
-                                        const Duration(seconds: 1),
-                                  ),
-                                );
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    const Color(0xFFFF7900),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 13),
-                              ),
-                              child: const Text('ADD +'),
+                          Text(p[1],
+                              style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900)),
+                          ElevatedButton(
+                            onPressed: () {
+                              setState(() => cart++);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('${p[0]} added to cart'),
+                                  duration: const Duration(seconds: 1),
+                                ),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: green,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12),
                             ),
+                            child: const Text('ADD +'),
                           ),
                         ],
                       ),
@@ -398,25 +305,23 @@ class _MartHomeState extends State<MartHome> {
                 );
               },
             ),
-            const SizedBox(height: 25),
+            const SizedBox(height: 20),
           ],
         ),
       ),
 
-      // BOTTOM MENU
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: selectedTab,
-        onTap: (index) {
-          setState(() => selectedTab = index);
-          if (index == 2) {
+        currentIndex: tab,
+        onTap: (v) {
+          setState(() => tab = v);
+          if (v == 2) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Cart items: $cartCount')),
+              SnackBar(content: Text('Cart items: $cart')),
             );
           }
         },
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: const Color(0xFFFF7900),
-        unselectedItemColor: Colors.grey,
+        selectedItemColor: green,
         items: [
           const BottomNavigationBarItem(
               icon: Icon(Icons.home), label: 'Home'),
@@ -424,7 +329,7 @@ class _MartHomeState extends State<MartHome> {
               icon: Icon(Icons.grid_view), label: 'Categories'),
           BottomNavigationBarItem(
               icon: const Icon(Icons.shopping_cart),
-              label: 'Cart ($cartCount)'),
+              label: 'Cart ($cart)'),
           const BottomNavigationBarItem(
               icon: Icon(Icons.person), label: 'Profile'),
         ],
