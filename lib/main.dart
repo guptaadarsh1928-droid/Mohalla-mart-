@@ -240,14 +240,14 @@ int get totalAmount => cart.entries.fold(
         color: const Color(0xFF0C831F),
         padding: const EdgeInsets.all(15),
         child: Text(
-          '🛒 'My Cart: $totalItems Items | Total: Rs. $totalAmount',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 17),
-        ),
-      ),
+  'My Cart: $totalItems Items | Total: Rs. $totalAmount',
+  textAlign: TextAlign.center,
+  style: const TextStyle(
+    color: Colors.white,
+    fontWeight: FontWeight.bold,
+    fontSize: 17,
+  ),
+),
     );
   }
 }
