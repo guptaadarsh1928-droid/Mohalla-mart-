@@ -49,11 +49,18 @@ class _HomePageState extends State<HomePage> {
     Product('Potato', '₹25', '🥔'),
     Product('Tomato', '₹30', '🍅'),
   ];
+final Map<int, int> cart = {};
 
-  final Map<int, int> cart = {};
+int get totalItems =>
+    cart.values.fold(0, (sum, quantity) => sum + quantity);
 
-  int get totalItems =>
-      cart.values.fold(0, (sum, quantity) => sum + quantity);
+int get totalAmount => cart.entries.fold(
+  0,
+  (sum, entry) =>
+      sum +
+      (int.parse(products[entry.key].price.replaceAll('₹', '')) *
+          entry.value),
+);
 
   @override
   Widget build(BuildContext context) {
@@ -233,7 +240,8 @@ class _HomePageState extends State<HomePage> {
         color: const Color(0xFF0C831F),
         padding: const EdgeInsets.all(15),
         child: Text(
-          '🛒  My Cart: $totalItems Items',
+          '🛒 My Cart: $totalItems Items |
+          Total: ₹$totalAmount',
           textAlign: TextAlign.center,
           style: const TextStyle(
               color: Colors.white,
