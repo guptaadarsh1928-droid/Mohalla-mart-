@@ -16,11 +16,20 @@ class MohallaMart extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: Colors.deepOrange,
-        scaffoldBackgroundColor: const Color(0xFFFFF7EF),
+        scaffoldBackgroundColor: const Color(0xFFF7F7F7),
       ),
       home: const HomePage(),
     );
   }
+}
+
+class Product {
+  String name;
+  String price;
+  String unit;
+  String emoji;
+
+  Product(this.name, this.price, this.unit, this.emoji);
 }
 
 class HomePage extends StatefulWidget {
@@ -31,182 +40,132 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final List<Map<String, dynamic>> products = [
-    {'name': 'Amul Milk', 'price': 30, 'emoji': '🥛', 'category': 'Dairy'},
-    {'name': 'Fresh Bread', 'price': 40, 'emoji': '🍞', 'category': 'Bakery'},
-    {'name': 'Apple', 'price': 120, 'emoji': '🍎', 'category': 'Fruits'},
-    {'name': 'Potato 1kg', 'price': 30, 'emoji': '🥔', 'category': 'Vegetables'},
-    {'name': 'Rice 1kg', 'price': 65, 'emoji': '🍚', 'category': 'Grocery'},
-    {'name': 'Banana', 'price': 50, 'emoji': '🍌', 'category': 'Fruits'},
-    {'name': 'Tomato 1kg', 'price': 35, 'emoji': '🍅', 'category': 'Vegetables'},
-    {'name': 'Cooking Oil', 'price': 150, 'emoji': '🫗', 'category': 'Grocery'},
+  final search = TextEditingController();
+  final products = <Product>[
+    Product('Amul Milk', '30', '500 ml', '🥛'),
+    Product('Fresh Bread', '40', '1 Pack', '🍞'),
+    Product('Aashirvaad Atta', '250', '5 kg', '🌾'),
+    Product('Fresh Potato', '30', '1 kg', '🥔'),
+    Product('Tomato', '40', '1 kg', '🍅'),
+    Product('Banana', '50', '1 Dozen', '🍌'),
+    Product('Cooking Oil', '140', '1 Litre', '🛢️'),
+    Product('Rice', '65', '1 kg', '🍚'),
   ];
 
   final Map<int, int> cart = {};
+  int selected = 0;
 
-  int get totalItems =>
-      cart.values.fold(0, (sum, qty) => sum + qty);
+  int get totalItems => cart.values.fold(0, (a, b) => a + b);
 
-  int get totalPrice {
-    int total = 0;
-    cart.forEach((index, qty) {
-      total += (products[index]['price'] as int) * qty;
-    });
-    return total;
-  }
-
-  void addProduct() {
-    final nameController = TextEditingController();
-    final priceController = TextEditingController();
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('नया सामान जोड़ें 🛍️'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'सामान का नाम',
-              ),
-            ),
-            TextField(
-              controller: priceController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'कीमत ₹',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final name = nameController.text.trim();
-              final price = int.tryParse(priceController.text);
-
-              if (name.isNotEmpty && price != null && price > 0) {
-                setState(() {
-                  products.add({
-                    'name': name,
-                    'price': price,
-                    'emoji': '🛍️',
-                    'category': 'Other',
-                  });
-                });
-                Navigator.pop(dialogContext);
-              }
-            },
-            child: const Text('ADD'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void changeQuantity(int index, int change) {
-    setState(() {
-      final newQty = (cart[index] ?? 0) + change;
-      if (newQty <= 0) {
-        cart.remove(index);
-      } else {
-        cart[index] = newQty;
-      }
-    });
-  }
+  int get totalPrice => cart.entries.fold(
+    0,
+    (sum, entry) =>
+        sum + int.parse(products[entry.key].price) * entry.value,
+  );
 
   @override
   Widget build(BuildContext context) {
+    final shown = products.asMap().entries.where((entry) {
+      return entry.value.name.toLowerCase().contains(
+        search.text.toLowerCase(),
+      );
+    }).toList();
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.deepOrange,
         foregroundColor: Colors.white,
-        title: const Text(
-          'Mohalla Mart',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Mohalla Mart',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-            onPressed: addProduct,
-            icon: const Icon(Icons.add_box),
-            tooltip: 'Add Product',
+            onPressed: () => showAddProduct(),
+            icon: const Icon(Icons.add_box_outlined),
           ),
-          Padding(
-            padding: const EdgeInsets.only(right: 18),
-            child: Center(
-              child: Badge(
-                label: Text('$totalItems'),
-                child: const Icon(Icons.shopping_cart, size: 27),
-              ),
-            ),
+          IconButton(
+            onPressed: () => showCart(),
+            icon: const Icon(Icons.shopping_cart),
           ),
+          Center(child: Text('$totalItems  ')),
         ],
       ),
       body: Column(
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             decoration: const BoxDecoration(
               color: Colors.deepOrange,
               borderRadius: BorderRadius.vertical(
                 bottom: Radius.circular(25),
               ),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'नमस्ते! 👋',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 25,
-                    fontWeight: FontWeight.bold,
+                const Text('आपका अपना मोहल्ला स्टोर 🧡',
+                    style: TextStyle(color: Colors.white, fontSize: 21,
+                    fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                const Text('Khushi Vihar Colony, Lucknow',
+                    style: TextStyle(color: Colors.white)),
+                const SizedBox(height: 15),
+                TextField(
+                  controller: search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'सामान खोजें...',
+                    prefixIcon: const Icon(Icons.search),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'आपका अपना मोहल्ले का स्टोर',
-                  style: TextStyle(color: Colors.white, fontSize: 17),
-                ),
-                SizedBox(height: 12),
-                Text(
-                  '⚡ तेज डिलीवरी | ताजा सामान | सही दाम',
-                  style: TextStyle(color: Colors.white),
                 ),
               ],
             ),
           ),
+          const Padding(
+            padding: EdgeInsets.all(15),
+            child: Row(
+              children: [
+                Text('Shop by Category',
+                    style: TextStyle(fontSize: 19,
+                    fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 85,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                category('🥦', 'सब्जियां', 0),
+                category('🥛', 'डेयरी', 1),
+                category('🍎', 'फल', 2),
+                category('🍚', 'राशन', 3),
+                category('🍪', 'स्नैक्स', 4),
+              ],
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(15),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'आज की खरीदारी 🛒',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: addProduct,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add Item'),
-                ),
+                const Text('लोकप्रिय सामान',
+                    style: TextStyle(fontSize: 19,
+                    fontWeight: FontWeight.bold)),
+                Text('${products.length} Items',
+                    style: const TextStyle(color: Colors.deepOrange)),
               ],
             ),
           ),
           Expanded(
             child: GridView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: products.length,
               gridDelegate:
                   const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
@@ -214,79 +173,71 @@ class _HomePageState extends State<HomePage> {
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
               ),
+              itemCount: shown.length,
               itemBuilder: (context, index) {
-                final item = products[index];
-                final qty = cart[index] ?? 0;
-
+                final entry = shown[index];
+                final p = entry.value;
+                final qty = cart[entry.key] ?? 0;
                 return Card(
-                  color: Colors.white,
-                  elevation: 3,
+                  elevation: 2,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
-                          item['emoji'],
-                          style: const TextStyle(fontSize: 43),
+                        Expanded(
+                          child: Center(
+                            child: Text(p.emoji,
+                                style: const TextStyle(fontSize: 65)),
+                          ),
                         ),
+                        Text(p.name,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold)),
+                        Text(p.unit,
+                            style: const TextStyle(color: Colors.grey)),
                         const SizedBox(height: 7),
-                        Text(
-                          item['name'],
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
+                        Row(
+                          mainAxisAlignment:
+                              MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('₹${p.price}',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                )),
+                            qty == 0
+                                ? ElevatedButton(
+                                    onPressed: () => setState(() {
+                                      cart[entry.key] = 1;
+                                    }),
+                                    child: const Text('ADD'),
+                                  )
+                                : Row(
+                                    children: [
+                                      IconButton(
+                                        onPressed: () => setState(() {
+                                          if (qty == 1) {
+                                            cart.remove(entry.key);
+                                          } else {
+                                            cart[entry.key] = qty - 1;
+                                          }
+                                        }),
+                                        icon: const Icon(Icons.remove),
+                                      ),
+                                      Text('$qty'),
+                                      IconButton(
+                                        onPressed: () => setState(() {
+                                          cart[entry.key] = qty + 1;
+                                        }),
+                                        icon: const Icon(Icons.add),
+                                      ),
+                                    ],
+                                  ),
+                          ],
                         ),
-                        Text(
-                          item['category'],
-                          style: const TextStyle(color: Colors.grey),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          '₹${item['price']}',
-                          style: const TextStyle(
-                            fontSize: 19,
-                            color: Colors.deepOrange,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const Spacer(),
-                        if (qty == 0)
-                          ElevatedButton(
-                            onPressed: () => changeQuantity(index, 1),
-                            child: const Text('ADD +'),
-                          )
-                        else
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              IconButton(
-                                onPressed: () =>
-                                    changeQuantity(index, -1),
-                                icon: const Icon(
-                                  Icons.remove_circle,
-                                  color: Colors.deepOrange,
-                                ),
-                              ),
-                              Text(
-                                '$qty',
-                                style: const TextStyle(fontSize: 18),
-                              ),
-                              IconButton(
-                                onPressed: () =>
-                                    changeQuantity(index, 1),
-                                icon: const Icon(
-                                  Icons.add_circle,
-                                  color: Colors.deepOrange,
-                                ),
-                              ),
-                            ],
-                          ),
                       ],
                     ),
                   ),
@@ -294,57 +245,130 @@ class _HomePageState extends State<HomePage> {
               },
             ),
           ),
-          Container(
-            padding: const EdgeInsets.all(14),
-            color: Colors.white,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$totalItems Items',
-                      style: const TextStyle(color: Colors.grey),
-                    ),
-                    Text(
-                      '₹$totalPrice',
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                ElevatedButton.icon(
-                  onPressed: totalItems == 0
-                      ? null
-                      : () {
-                          showDialog(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('आपका कार्ट 🛒'),
-                              content: Text(
-                                'कुल सामान: $totalItems\n'
-                                'कुल बिल: ₹$totalPrice',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.pop(context),
-                                  child: const Text('ठीक है'),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                  icon: const Icon(Icons.shopping_bag),
-                  label: const Text('VIEW CART'),
-                ),
-              ],
-            ),
+        ],
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        selectedItemColor: Colors.deepOrange,
+        currentIndex: selected,
+        onTap: (i) {
+          setState(() => selected = i);
+          if (i == 2) showCart();
+          if (i == 1) showAddProduct();
+        },
+        items: const [
+          BottomNavigationBarItem(
+              icon: Icon(Icons.home), label: 'Home'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.add_circle), label: 'Add Items'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.shopping_cart), label: 'Cart'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.person), label: 'Profile'),
+        ],
+      ),
+    );
+  }
+
+  Widget category(String emoji, String name, int index) {
+    return GestureDetector(
+      onTap: () => setState(() => selected = index),
+      child: Container(
+        width: 85,
+        margin: const EdgeInsets.symmetric(horizontal: 5),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 28)),
+            Text(name, style: const TextStyle(fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void showAddProduct() {
+    final name = TextEditingController();
+    final price = TextEditingController();
+    final unit = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('नया सामान जोड़ें'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(controller: name,
+                decoration: const InputDecoration(labelText: 'सामान का नाम')),
+            TextField(controller: price,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'कीमत ₹')),
+            TextField(controller: unit,
+                decoration: const InputDecoration(labelText: 'वजन / मात्रा')),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (name.text.isNotEmpty &&
+                  int.tryParse(price.text) != null) {
+                setState(() {
+                  products.add(Product(
+                    name.text,
+                    price.text,
+                    unit.text.isEmpty ? '1 Piece' : unit.text,
+                    '🛒',
+                  ));
+                });
+                Navigator.pop(context);
+              }
+            },
+            child: const Text('Add Product'),
           ),
         ],
+      ),
+    );
+  }
+
+  void showCart() {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SizedBox(
+        height: 350,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('My Cart',
+                  style: TextStyle(fontSize: 23,
+                  fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Expanded(
+                child: ListView(
+                  children: cart.entries.map((e) {
+                    final p = products[e.key];
+                    return ListTile(
+                      title: Text(p.name),
+                      subtitle: Text('₹${p.price} × ${e.value}'),
+                    );
+                  }).toList(),
+                ),
+              ),
+              Text('Total: ₹$totalPrice',
+                  style: const TextStyle(fontSize: 21,
+                  fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
       ),
     );
   }
