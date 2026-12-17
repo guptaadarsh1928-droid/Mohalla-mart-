@@ -1,5 +1,7 @@
 
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 void main() {
   runApp(const MohallaMart());
@@ -21,7 +23,6 @@ class MohallaMart extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: bg,
         colorScheme: ColorScheme.fromSeed(seedColor: orange),
-        fontFamily: 'Roboto',
       ),
       home: const MartHome(),
     );
@@ -31,12 +32,19 @@ class MohallaMart extends StatelessWidget {
 class Product {
   String name;
   String category;
-  String emoji;
   int price;
   int quantity;
+  String emoji;
+  String? imagePath;
 
-  Product(this.name, this.category, this.emoji, this.price,
-      {this.quantity = 0});
+  Product(
+    this.name,
+    this.category,
+    this.emoji,
+    this.price, {
+    this.quantity = 0,
+    this.imagePath,
+  });
 }
 
 class MartHome extends StatefulWidget {
@@ -50,6 +58,18 @@ class _MartHomeState extends State<MartHome> {
   int tab = 0;
   String category = 'All';
   String search = '';
+
+  final ImagePicker picker = ImagePicker();
+
+  final List<String> categories = [
+    'All',
+    'Fruits',
+    'Vegetables',
+    'Dairy',
+    'Grocery',
+    'Snacks',
+    'Bakery',
+  ];
 
   final List<Product> products = [
     Product('Amul Milk', 'Dairy', '🥛', 30),
@@ -70,10 +90,6 @@ class _MartHomeState extends State<MartHome> {
     Product('Cucumber', 'Vegetables', '🥒', 35),
   ];
 
-  final List<String> categories = [
-    'All', 'Fruits', 'Vegetables', 'Dairy', 'Grocery', 'Snacks', 'Bakery'
-  ];
-
   int get totalItems =>
       products.fold(0, (sum, p) => sum + p.quantity);
 
@@ -84,11 +100,9 @@ class _MartHomeState extends State<MartHome> {
       products.where((p) => p.quantity > 0).toList();
 
   List<Product> get visibleProducts => products.where((p) {
-    final matchesCategory =
-        category == 'All' || p.category == category;
-    final matchesSearch =
-        p.name.toLowerCase().contains(search.toLowerCase());
-    return matchesCategory && matchesSearch;
+    final c = category == 'All' || p.category == category;
+    final s = p.name.toLowerCase().contains(search.toLowerCase());
+    return c && s;
   }).toList();
 
   void add(Product p) {
@@ -101,25 +115,121 @@ class _MartHomeState extends State<MartHome> {
     });
   }
 
+  Widget productImage(Product p, {double size = 55}) {
+    if (p.imagePath != null && File(p.imagePath!).existsSync()) {
+      return Image.file(
+        File(p.imagePath!),
+        width: double.infinity,
+        height: double.infinity,
+        fit: BoxFit.contain,
+      );
+    }
+
+    return Center(
+      child: Text(p.emoji, style: TextStyle(fontSize: size)),
+    );
+  }
+
+  Future<XFile?> pickPhoto(ImageSource source) async {
+    try {
+      return await picker.pickImage(
+        source: source,
+        imageQuality: 75,
+        maxWidth: 1000,
+      );
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Future<XFile?> choosePhoto(BuildContext context) async {
+    return showModalBottomSheet<XFile?>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library, color: orange),
+              title: const Text('Gallery से फोटो चुनें'),
+              onTap: () async {
+                Navigator.pop(ctx, await pickPhoto(ImageSource.gallery));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt, color: orange),
+              title: const Text('Camera से फोटो लें'),
+              onTap: () async {
+                Navigator.pop(ctx, await pickPhoto(ImageSource.camera));
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void addProduct() {
     final name = TextEditingController();
     final price = TextEditingController();
     final emoji = TextEditingController(text: '🛒');
+
     String selected = 'Grocery';
+    XFile? photo;
 
     showDialog(
       context: context,
-      builder: (context) => StatefulBuilder(
+      builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
-          title: const Text('नया सामान जोड़ें'),
+          title: const Text(
+            'नया सामान जोड़ें',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                GestureDetector(
+                  onTap: () async {
+                    final result = await choosePhoto(context);
+                    if (result != null) {
+                      setDialog(() => photo = result);
+                    }
+                  },
+                  child: Container(
+                    height: 150,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF0E0),
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: orange),
+                    ),
+                    child: photo == null
+                        ? const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_a_photo,
+                                  color: orange, size: 42),
+                              SizedBox(height: 8),
+                              Text('सामान की फोटो जोड़ें'),
+                              Text('Gallery / Camera',
+                                  style: TextStyle(color: Colors.grey)),
+                            ],
+                          )
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(15),
+                            child: Image.file(
+                              File(photo!.path),
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 15),
                 TextField(
                   controller: name,
                   decoration: const InputDecoration(
                     labelText: 'सामान का नाम',
+                    prefixIcon: Icon(Icons.shopping_bag),
                   ),
                 ),
                 TextField(
@@ -127,14 +237,16 @@ class _MartHomeState extends State<MartHome> {
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'कीमत ₹',
+                    prefixIcon: Icon(Icons.currency_rupee),
                   ),
                 ),
                 TextField(
                   controller: emoji,
                   decoration: const InputDecoration(
-                    labelText: 'सामान का Emoji',
+                    labelText: 'Emoji',
                   ),
                 ),
+                const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   value: selected,
                   decoration: const InputDecoration(
@@ -142,38 +254,69 @@ class _MartHomeState extends State<MartHome> {
                   ),
                   items: categories.where((c) => c != 'All')
                       .map((c) => DropdownMenuItem(
-                        value: c, child: Text(c),
+                        value: c,
+                        child: Text(c),
                       )).toList(),
-                  onChanged: (v) =>
-                      setDialog(() => selected = v ?? 'Grocery'),
+                  onChanged: (v) {
+                    setDialog(() => selected = v ?? 'Grocery');
+                  },
                 ),
               ],
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: orange,
+                foregroundColor: Colors.white,
+              ),
               onPressed: () {
                 final n = name.text.trim();
                 final pr = int.tryParse(price.text.trim());
-                if (n.isEmpty || pr == null || pr <= 0) return;
+
+                if (n.isEmpty || pr == null || pr <= 0) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(
+                      content: Text('सही नाम और कीमत भरें'),
+                    ),
+                  );
+                  return;
+                }
+
+                if (photo == null) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(
+                      content: Text('पहले फोटो चुनें'),
+                    ),
+                  );
+                  return;
+                }
 
                 setState(() {
                   products.add(Product(
-                    n, selected,
-                    emoji.text.trim().isEmpty ? '🛒' : emoji.text,
+                    n,
+                    selected,
+                    emoji.text.trim().isEmpty ? '🛒' : emoji.text.trim(),
                     pr,
+                    imagePath: photo!.path,
                   ));
+                  tab = 0;
+                  category = 'All';
                 });
-                Navigator.pop(context);
+
+                Navigator.pop(dialogContext);
+
                 ScaffoldMessenger.of(this.context).showSnackBar(
-                  const SnackBar(content: Text('सामान जोड़ दिया गया!')),
+                  const SnackBar(
+                    content: Text('सामान सफलतापूर्वक जोड़ दिया गया!'),
+                  ),
                 );
               },
-              child: const Text('Add Product'),
+              child: const Text('ADD PRODUCT'),
             ),
           ],
         ),
@@ -202,15 +345,13 @@ class _MartHomeState extends State<MartHome> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('DELIVERING TO',
-                      style: TextStyle(
-                        color: Colors.white70, fontSize: 10,
-                      )),
+                        style: TextStyle(
+                            color: Colors.white70, fontSize: 10)),
                     Text('Khushi Vihar Colony, Lucknow',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      )),
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15)),
                   ],
                 ),
               ),
@@ -220,13 +361,12 @@ class _MartHomeState extends State<MartHome> {
           ),
           const SizedBox(height: 20),
           const Text('Mohalla Mart',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 27,
-              fontWeight: FontWeight.w900,
-            )),
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900)),
           const Text('आपके मोहल्ले की अपनी दुकान ❤️',
-            style: TextStyle(color: Colors.white)),
+              style: TextStyle(color: Colors.white)),
           const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
@@ -236,7 +376,7 @@ class _MartHomeState extends State<MartHome> {
             child: TextField(
               onChanged: (v) => setState(() => search = v),
               decoration: const InputDecoration(
-                hintText: 'Search for milk, fruits, groceries...',
+                hintText: 'Search groceries...',
                 prefixIcon: Icon(Icons.search, color: orange),
                 border: InputBorder.none,
                 contentPadding: EdgeInsets.all(15),
@@ -273,83 +413,6 @@ class _MartHomeState extends State<MartHome> {
     );
   }
 
-  Widget productCard(Product p) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: Colors.orange.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF2E4),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Center(
-                child: Text(p.emoji,
-                  style: const TextStyle(fontSize: 53)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(p.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold, fontSize: 14,
-            )),
-          Text(p.category,
-            style: const TextStyle(
-              color: Colors.grey, fontSize: 11,
-            )),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text('₹${p.price}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900, fontSize: 16,
-                  )),
-              ),
-              if (p.quantity == 0)
-                InkWell(
-                  onTap: () => add(p),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 13, vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: orange),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text('ADD',
-                      style: TextStyle(
-                        color: orange, fontWeight: FontWeight.bold,
-                      )),
-                  ),
-                )
-              else
-                quantityControl(p),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget quantityControl(Product p) {
     return Container(
       decoration: BoxDecoration(
@@ -367,15 +430,84 @@ class _MartHomeState extends State<MartHome> {
             ),
           ),
           Text('${p.quantity}',
-            style: const TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold,
-            )),
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.bold)),
           InkWell(
             onTap: () => add(p),
             child: const Padding(
               padding: EdgeInsets.all(5),
               child: Icon(Icons.add, color: Colors.white, size: 17),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget productCard(Product p) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: Colors.orange.shade100),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF2E4),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: productImage(p, size: 53),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(p.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontWeight: FontWeight.bold, fontSize: 14)),
+          Text(p.category,
+              style: const TextStyle(
+                  color: Colors.grey, fontSize: 11)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text('₹${p.price}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w900, fontSize: 16)),
+              ),
+              if (p.quantity == 0)
+                InkWell(
+                  onTap: () => add(p),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 13, vertical: 7),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: orange),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Text('ADD',
+                        style: TextStyle(
+                            color: orange,
+                            fontWeight: FontWeight.bold)),
+                  ),
+                )
+              else
+                quantityControl(p),
+            ],
           ),
         ],
       ),
@@ -392,7 +524,7 @@ class _MartHomeState extends State<MartHome> {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFF272727),
+              color: dark,
               borderRadius: BorderRadius.circular(17),
             ),
             child: const Row(
@@ -402,16 +534,16 @@ class _MartHomeState extends State<MartHome> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('GROCERY AT YOUR DOOR',
-                        style: TextStyle(
-                          color: Colors.orange, fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        )),
+                          style: TextStyle(
+                              color: orange,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold)),
                       SizedBox(height: 6),
                       Text('सब कुछ मिलेगा,\nबस एक क्लिक में!',
-                        style: TextStyle(
-                          color: Colors.white, fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        )),
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
@@ -427,9 +559,8 @@ class _MartHomeState extends State<MartHome> {
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 17, 16, 12),
           child: Text('Popular Products 🛒',
-            style: TextStyle(
-              fontWeight: FontWeight.w900, fontSize: 19,
-            )),
+              style: TextStyle(
+                  fontWeight: FontWeight.w900, fontSize: 19)),
         ),
         Expanded(
           child: visibleProducts.isEmpty
@@ -452,6 +583,26 @@ class _MartHomeState extends State<MartHome> {
     );
   }
 
+  Widget billRow(String title, String value, {bool bold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(title,
+              style: TextStyle(
+                  fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+                  fontSize: bold ? 18 : 14)),
+          Text(value,
+              style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: bold ? 20 : 14,
+                  color: bold ? orange : dark)),
+        ],
+      ),
+    );
+  }
+
   Widget cartPage() {
     return Column(
       children: [
@@ -460,10 +611,10 @@ class _MartHomeState extends State<MartHome> {
           padding: const EdgeInsets.all(20),
           width: double.infinity,
           child: const Text('My Shopping Cart 🛒',
-            style: TextStyle(
-              color: Colors.white, fontSize: 23,
-              fontWeight: FontWeight.bold,
-            )),
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold)),
         ),
         Expanded(
           child: cart.isEmpty
@@ -474,9 +625,9 @@ class _MartHomeState extends State<MartHome> {
                       Text('🛒', style: TextStyle(fontSize: 65)),
                       SizedBox(height: 12),
                       Text('Your Cart is Empty',
-                        style: TextStyle(
-                          fontSize: 19, fontWeight: FontWeight.bold,
-                        )),
+                          style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.bold)),
                       Text('अपनी पसंद का सामान जोड़ें'),
                     ],
                   ),
@@ -486,12 +637,23 @@ class _MartHomeState extends State<MartHome> {
                   children: cart.map((p) => Card(
                     color: Colors.white,
                     child: ListTile(
-                      leading: Text(p.emoji,
-                        style: const TextStyle(fontSize: 32)),
+                      leading: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: p.imagePath != null &&
+                                File(p.imagePath!).existsSync()
+                            ? Image.file(
+                                File(p.imagePath!),
+                                fit: BoxFit.contain,
+                              )
+                            : Center(
+                                child: Text(p.emoji,
+                                    style: const TextStyle(fontSize: 30)),
+                              ),
+                      ),
                       title: Text(p.name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                        )),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold)),
                       subtitle: Text('₹${p.price} × ${p.quantity}'),
                       trailing: quantityControl(p),
                     ),
@@ -507,8 +669,7 @@ class _MartHomeState extends State<MartHome> {
                 billRow('Total Items', '$totalItems'),
                 billRow('Delivery Fee', '₹0'),
                 const Divider(),
-                billRow('Total Amount', '₹$totalPrice',
-                    bold: true),
+                billRow('Total Amount', '₹$totalPrice', bold: true),
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -517,43 +678,17 @@ class _MartHomeState extends State<MartHome> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: orange,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
                     ),
                     onPressed: checkout,
-                    child: Text('PLACE ORDER  •  ₹$totalPrice',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 16,
-                      )),
+                    child: Text('PLACE ORDER • ₹$totalPrice',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 16)),
                   ),
                 ),
               ],
             ),
           ),
       ],
-    );
-  }
-
-  Widget billRow(String title, String value, {bool bold = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(title,
-            style: TextStyle(
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-              fontSize: bold ? 18 : 14,
-            )),
-          Text(value,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: bold ? 20 : 14,
-              color: bold ? orange : dark,
-            )),
-        ],
-      ),
     );
   }
 
@@ -573,25 +708,22 @@ class _MartHomeState extends State<MartHome> {
               TextField(
                 controller: name,
                 decoration: const InputDecoration(
-                  labelText: 'Customer Name',
-                  prefixIcon: Icon(Icons.person),
-                ),
+                    labelText: 'Customer Name',
+                    prefixIcon: Icon(Icons.person)),
               ),
               TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
-                  labelText: 'Mobile Number',
-                  prefixIcon: Icon(Icons.phone),
-                ),
+                    labelText: 'Mobile Number',
+                    prefixIcon: Icon(Icons.phone)),
               ),
               TextField(
                 controller: address,
                 maxLines: 3,
                 decoration: const InputDecoration(
-                  labelText: 'Full Delivery Address',
-                  prefixIcon: Icon(Icons.location_on),
-                ),
+                    labelText: 'Full Delivery Address',
+                    prefixIcon: Icon(Icons.location_on)),
               ),
               const SizedBox(height: 12),
               const Row(
@@ -603,10 +735,10 @@ class _MartHomeState extends State<MartHome> {
               ),
               const SizedBox(height: 10),
               Text('Total Payable: ₹$totalPrice',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 18,
-                  color: orange,
-                )),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: orange)),
             ],
           ),
         ),
@@ -617,9 +749,8 @@ class _MartHomeState extends State<MartHome> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: orange,
-              foregroundColor: Colors.white,
-            ),
+                backgroundColor: orange,
+                foregroundColor: Colors.white),
             onPressed: () {
               if (name.text.trim().isEmpty ||
                   phone.text.trim().length != 10 ||
@@ -647,10 +778,9 @@ class _MartHomeState extends State<MartHome> {
 
               showDialog(
                 context: this.context,
-                barrierDismissible: false,
                 builder: (ctx) => AlertDialog(
                   icon: const Icon(Icons.check_circle,
-                    color: Colors.green, size: 65),
+                      color: Colors.green, size: 65),
                   title: const Text('Order Confirmed!'),
                   content: Text(
                     'धन्यवाद $customer!\n\n'
@@ -675,6 +805,73 @@ class _MartHomeState extends State<MartHome> {
     );
   }
 
+  Widget profilePage() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text('My Account',
+            style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: orange,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Row(
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: Colors.white,
+                child: Icon(Icons.store, color: orange, size: 30),
+              ),
+              SizedBox(width: 14),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Mohalla Mart',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold)),
+                  Text('Your local grocery store',
+                      style: TextStyle(color: Colors.white)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        ListTile(
+          leading: const Icon(Icons.add_box, color: orange),
+          title: const Text('Add New Product'),
+          subtitle: const Text('फोटो के साथ सामान जोड़ें'),
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: addProduct,
+        ),
+        const Divider(),
+        const ListTile(
+          leading: Icon(Icons.delivery_dining, color: orange),
+          title: Text('Delivery Partner'),
+          subtitle: Text('Delivery section coming next'),
+        ),
+        const Divider(),
+        const ListTile(
+          leading: Icon(Icons.support_agent, color: orange),
+          title: Text('Customer Support'),
+        ),
+        const SizedBox(height: 25),
+        Center(
+          child: Text(
+            'Mohalla Mart ❤️\nKhushi Vihar Colony, Lucknow',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey.shade600),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget otherPage() {
     if (tab == 1) {
       return Column(
@@ -682,16 +879,15 @@ class _MartHomeState extends State<MartHome> {
           const Padding(
             padding: EdgeInsets.all(18),
             child: Text('All Categories',
-              style: TextStyle(
-                fontWeight: FontWeight.bold, fontSize: 22,
-              )),
+                style: TextStyle(
+                    fontWeight: FontWeight.bold, fontSize: 22)),
           ),
           Expanded(
             child: ListView(
               children: categories.where((c) => c != 'All').map((c) =>
                 ListTile(
                   leading: const Icon(Icons.shopping_basket,
-                    color: orange),
+                      color: orange),
                   title: Text(c),
                   trailing: const Icon(Icons.arrow_forward_ios),
                   onTap: () => setState(() {
@@ -707,40 +903,7 @@ class _MartHomeState extends State<MartHome> {
 
     if (tab == 2) return cartPage();
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text('My Account',
-          style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 20),
-        const ListTile(
-          leading: Icon(Icons.store, color: orange),
-          title: Text('Mohalla Mart'),
-          subtitle: Text('Your local grocery store'),
-        ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.add_box, color: orange),
-          title: const Text('Add New Product'),
-          subtitle: const Text('Shopkeeper: Add grocery items'),
-          onTap: addProduct,
-        ),
-        const ListTile(
-          leading: Icon(Icons.delivery_dining, color: orange),
-          title: Text('Delivery Partner'),
-          subtitle: Text('Delivery section coming next'),
-        ),
-        const ListTile(
-          leading: Icon(Icons.support_agent, color: orange),
-          title: Text('Customer Support'),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'Mohalla Mart ❤️\nKhushi Vihar Colony, Lucknow',
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
+    return profilePage();
   }
 
   @override
