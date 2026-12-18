@@ -3,16 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-void main() {
-  runApp(const MohallaMart());
-}
+void main() => runApp(const MohallaMart());
 
 const orange = Color(0xFFFF7900);
-const bg = Color(0xFFFFF8F0);
+const bg = Color(0xFFFFF9F2);
+const dark = Color(0xFF242424);
 
 class Product {
-  String name;
-  String category;
+  String name, category, imageUrl;
   double price;
   File? image;
   int quantity;
@@ -21,6 +19,7 @@ class Product {
     required this.name,
     required this.category,
     required this.price,
+    required this.imageUrl,
     this.image,
     this.quantity = 0,
   });
@@ -36,8 +35,8 @@ class MohallaMart extends StatelessWidget {
       title: 'Mohalla Mart',
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: orange),
         scaffoldBackgroundColor: bg,
+        colorScheme: ColorScheme.fromSeed(seedColor: orange),
       ),
       home: const HomePage(),
     );
@@ -53,7 +52,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final picker = ImagePicker();
-  String selectedCategory = 'All';
+  int tab = 0;
+  String category = 'All';
   String search = '';
 
   final categories = [
@@ -61,443 +61,538 @@ class _HomePageState extends State<HomePage> {
     'Grocery', 'Snacks', 'Beverages'
   ];
 
-  final List<Product> products = [
-    Product(name: 'Fresh Milk', category: 'Dairy', price: 30),
-    Product(name: 'Banana', category: 'Fruits', price: 40),
-    Product(name: 'Potato', category: 'Vegetables', price: 25),
-    Product(name: 'Rice 1 KG', category: 'Grocery', price: 65),
-    Product(name: 'Apple', category: 'Fruits', price: 120),
-    Product(name: 'Bread', category: 'Grocery', price: 35),
-    Product(name: 'Tomato', category: 'Vegetables', price: 30),
-    Product(name: 'Biscuits', category: 'Snacks', price: 20),
+  final products = <Product>[
+    Product(name: 'Fresh Milk', category: 'Dairy', price: 30,
+      imageUrl: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500'),
+    Product(name: 'Fresh Banana', category: 'Fruits', price: 40,
+      imageUrl: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500'),
+    Product(name: 'Red Apple', category: 'Fruits', price: 120,
+      imageUrl: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=500'),
+    Product(name: 'Fresh Tomato', category: 'Vegetables', price: 30,
+      imageUrl: 'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=500'),
+    Product(name: 'Potato', category: 'Vegetables', price: 25,
+      imageUrl: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=500'),
+    Product(name: 'Rice 1 KG', category: 'Grocery', price: 65,
+      imageUrl: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=500'),
+    Product(name: 'Bread', category: 'Grocery', price: 35,
+      imageUrl: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=500'),
+    Product(name: 'Biscuits', category: 'Snacks', price: 20,
+      imageUrl: 'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=500'),
   ];
 
   int get cartCount =>
-      products.fold(0, (sum, item) => sum + item.quantity);
+      products.fold(0, (sum, p) => sum + p.quantity);
 
-  double get cartTotal => products.fold(
-      0, (sum, item) => sum + item.price * item.quantity);
+  double get total =>
+      products.fold(0, (sum, p) => sum + p.price * p.quantity);
 
-  List<Product> get filteredProducts {
-    return products.where((p) {
-      final matchesCategory = selectedCategory == 'All' ||
-          p.category == selectedCategory;
-      final matchesSearch =
-          p.name.toLowerCase().contains(search.toLowerCase());
-      return matchesCategory && matchesSearch;
-    }).toList();
+  List<Product> get visibleProducts => products.where((p) {
+    return (category == 'All' || p.category == category) &&
+        p.name.toLowerCase().contains(search.toLowerCase());
+  }).toList();
+
+  Widget productImage(Product p) {
+    if (p.image != null) {
+      return Image.file(p.image!, fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(Icons.shopping_basket));
+    }
+    return Image.network(
+      p.imageUrl,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => const Icon(
+        Icons.shopping_basket, size: 55, color: orange),
+    );
   }
 
   Future<void> addProduct() async {
-    final nameController = TextEditingController();
-    final priceController = TextEditingController();
-    String category = 'Grocery';
-    File? image;
+    final name = TextEditingController();
+    final price = TextEditingController();
+    File? photo;
+    String selected = 'Grocery';
 
     await showDialog(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, refresh) {
-            return AlertDialog(
-              title: const Text('Add New Product'),
-              content: SingleChildScrollView(
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: const Text('Add New Product'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GestureDetector(
+                  onTap: () async {
+                    final picked = await picker.pickImage(
+                      source: ImageSource.gallery,
+                      imageQuality: 80,
+                    );
+                    if (picked != null) {
+                      refresh(() => photo = File(picked.path));
+                    }
+                  },
+                  child: Container(
+                    height: 100, width: 100,
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(15),
+                      border: Border.all(color: orange),
+                    ),
+                    child: photo == null
+                        ? const Icon(Icons.add_a_photo, color: orange, size: 35)
+                        : Image.file(photo!, fit: BoxFit.cover),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                TextField(controller: name,
+                  decoration: const InputDecoration(labelText: 'Product name')),
+                TextField(controller: price,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Price ₹')),
+                DropdownButtonFormField<String>(
+                  value: selected,
+                  items: categories.where((c) => c != 'All').map((c) =>
+                    DropdownMenuItem(value: c, child: Text(c))).toList(),
+                  onChanged: (v) => refresh(() => selected = v ?? 'Grocery'),
+                  decoration: const InputDecoration(labelText: 'Category'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: orange),
+              onPressed: () {
+                final amount = double.tryParse(price.text.trim());
+                if (name.text.trim().isEmpty || amount == null || amount <= 0) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(content: Text('Enter valid product details')),
+                  );
+                  return;
+                }
+                setState(() {
+                  products.insert(0, Product(
+                    name: name.text.trim(),
+                    category: selected,
+                    price: amount,
+                    imageUrl: '',
+                    image: photo,
+                  ));
+                });
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Save Product'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    name.dispose();
+    price.dispose();
+  }
+
+  Widget header() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+      color: orange,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.location_on, color: Colors.white),
+              const SizedBox(width: 5),
+              const Expanded(
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GestureDetector(
-                      onTap: () async {
-                        final picked = await picker.pickImage(
-                          source: ImageSource.gallery,
-                          imageQuality: 75,
-                        );
-                        if (picked != null) {
-                          refresh(() {
-                            image = File(picked.path);
-                          });
-                        }
-                      },
-                      child: Container(
-                        height: 110,
-                        width: 110,
-                        decoration: BoxDecoration(
-                          color: bg,
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(color: orange),
-                        ),
-                        child: image == null
-                            ? const Icon(Icons.add_a_photo,
-                                size: 35, color: orange)
-                            : ClipRRect(
-                                borderRadius: BorderRadius.circular(15),
-                                child: Image.file(image!,
-                                    fit: BoxFit.cover),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(height: 15),
-                    TextField(
-                      controller: nameController,
-                      decoration: const InputDecoration(
-                        labelText: 'Product Name',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: priceController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Price (₹)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      value: category,
-                      decoration: const InputDecoration(
-                        labelText: 'Category',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: categories.where((c) => c != 'All')
-                          .map((c) => DropdownMenuItem(
-                            value: c,
-                            child: Text(c),
-                          )).toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          refresh(() => category = value);
-                        }
-                      },
-                    ),
+                    Text('DELIVERING TO',
+                      style: TextStyle(color: Colors.white70, fontSize: 10)),
+                    Text('Khushi Vihar Colony',
+                      style: TextStyle(color: Colors.white,
+                        fontWeight: FontWeight.bold, fontSize: 15)),
                   ],
                 ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: orange,
-                  ),
-                  onPressed: () {
-                    final name = nameController.text.trim();
-                    final price = double.tryParse(
-                        priceController.text.trim());
-
-                    if (name.isEmpty || price == null || price <= 0) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Enter valid name and price'),
-                        ),
-                      );
-                      return;
-                    }
-
-                    setState(() {
-                      products.insert(
-                        0,
-                        Product(
-                          name: name,
-                          category: category,
-                          price: price,
-                          image: image,
-                        ),
-                      );
-                    });
-
-                    Navigator.pop(dialogContext);
-                  },
-                  child: const Text('Add Product'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    nameController.dispose();
-    priceController.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: orange,
-        foregroundColor: Colors.white,
-        title: const Text(
-          'Mohalla Mart',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          IconButton(
-            onPressed: addProduct,
-            icon: const Icon(Icons.add_box_outlined),
-            tooltip: 'Add Product',
+              IconButton(
+                onPressed: addProduct,
+                icon: const Icon(Icons.add_circle_outline,
+                  color: Colors.white, size: 30),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text('Mohalla Mart',
+            style: TextStyle(color: Colors.white,
+              fontSize: 27, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          TextField(
+            onChanged: (v) => setState(() => search = v),
+            decoration: InputDecoration(
+              hintText: 'Search for milk, fruits, groceries...',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(vertical: 15),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(15),
+                borderSide: BorderSide.none,
+              ),
+            ),
           ),
         ],
       ),
-      body: Column(
+    );
+  }
+
+  Widget offerBanner() {
+    return Container(
+      height: 155,
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(15, 17, 15, 8),
+      padding: const EdgeInsets.all(19),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF8A00), Color(0xFFE95100)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
         children: [
-          Container(
-            color: orange,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text(
-                  'Delivery in 15-30 minutes',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                const Text(
-                  'Your neighbourhood grocery store',
-                  style: TextStyle(color: Colors.white70),
-                ),
-                const SizedBox(height: 15),
-                TextField(
-                  onChanged: (value) {
-                    setState(() => search = value);
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Search milk, fruits, vegetables...',
-                    prefixIcon: const Icon(Icons.search),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
+                Text('FRESH DEALS',
+                  style: TextStyle(color: Colors.white70,
+                    fontWeight: FontWeight.bold, letterSpacing: 2)),
+                SizedBox(height: 7),
+                Text('GROCERY SHOPPING\nMADE EASY!',
+                  style: TextStyle(color: Colors.white,
+                    fontSize: 20, fontWeight: FontWeight.w900)),
+                SizedBox(height: 7),
+                Text('Your neighbourhood, your mart.',
+                  style: TextStyle(color: Colors.white)),
+              ],
+            ),
+          ),
+          const Icon(Icons.shopping_basket,
+            size: 76, color: Colors.white),
+        ],
+      ),
+    );
+  }
+
+  Widget categoryList() {
+    final icons = [
+      Icons.apps, Icons.apple, Icons.eco, Icons.water_drop,
+      Icons.rice_bowl, Icons.cookie, Icons.local_drink
+    ];
+    return SizedBox(
+      height: 96,
+      child: ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        scrollDirection: Axis.horizontal,
+        itemCount: categories.length,
+        itemBuilder: (context, i) {
+          final selected = category == categories[i];
+          return GestureDetector(
+            onTap: () => setState(() => category = categories[i]),
+            child: Container(
+              width: 76,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(
+                children: [
+                  Container(
+                    height: 55, width: 55,
+                    decoration: BoxDecoration(
+                      color: selected ? orange : Colors.white,
+                      borderRadius: BorderRadius.circular(17),
+                      border: Border.all(
+                        color: selected ? orange : Colors.black12),
                     ),
+                    child: Icon(icons[i],
+                      color: selected ? Colors.white : orange, size: 27),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(categories[i],
+                    maxLines: 1,
+                    style: TextStyle(fontSize: 11,
+                      fontWeight: selected ? FontWeight.bold : FontWeight.w500)),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget productCard(Product p) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.06),
+            blurRadius: 9, offset: const Offset(0, 3)),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                SizedBox(width: double.infinity, height: double.infinity,
+                  child: productImage(p)),
+                Positioned(
+                  top: 8, left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(7)),
+                    child: const Text('FRESH',
+                      style: TextStyle(color: Colors.green,
+                        fontSize: 9, fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(15, 16, 15, 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Shop by Category',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                TextButton(
-                  onPressed: addProduct,
-                  child: const Text('Add Item +'),
+                Text(p.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold,
+                    fontSize: 14, color: dark)),
+                Text(p.category,
+                  style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('₹${p.price.toStringAsFixed(0)}',
+                      style: const TextStyle(fontWeight: FontWeight.w900,
+                        fontSize: 17)),
+                    if (p.quantity == 0)
+                      SizedBox(
+                        height: 35,
+                        child: OutlinedButton(
+                          onPressed: () => setState(() => p.quantity++),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: orange,
+                            side: const BorderSide(color: orange),
+                            padding: const EdgeInsets.symmetric(horizontal: 15),
+                          ),
+                          child: const Text('ADD',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                      )
+                    else
+                      Row(
+                        children: [
+                          InkWell(
+                            onTap: () => setState(() => p.quantity--),
+                            child: const Icon(Icons.remove_circle,
+                              color: orange, size: 24)),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 7),
+                            child: Text('${p.quantity}',
+                              style: const TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                          InkWell(
+                            onTap: () => setState(() => p.quantity++),
+                            child: const Icon(Icons.add_circle,
+                              color: orange, size: 24)),
+                        ],
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: categories.map((category) {
-                final selected = selectedCategory == category;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: ChoiceChip(
-                    label: Text(category),
-                    selected: selected,
-                    selectedColor: orange,
-                    labelStyle: TextStyle(
-                      color: selected ? Colors.white : Colors.black87,
-                    ),
-                    onSelected: (_) {
-                      setState(() => selectedCategory = category);
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 15, 16, 10),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Popular Products',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
+        ],
+      ),
+    );
+  }
+
+  Widget homeBody() {
+    return Column(
+      children: [
+        header(),
+        Expanded(
+          child: ListView(
+            children: [
+              offerBanner(),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Text('Shop by Category',
+                  style: TextStyle(fontSize: 19,
+                    fontWeight: FontWeight.w900, color: dark)),
+              ),
+              categoryList(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Popular Products',
+                      style: TextStyle(fontSize: 19,
+                        fontWeight: FontWeight.w900, color: dark)),
+                    Text('${visibleProducts.length} items',
+                      style: const TextStyle(color: Colors.grey)),
+                  ],
                 ),
+              ),
+              if (visibleProducts.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(35),
+                  child: Center(child: Text('No products found')),
+                )
+              else
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(13, 0, 13, 20),
+                  itemCount: visibleProducts.length,
+                  gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 0.69,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 13,
+                  ),
+                  itemBuilder: (_, i) => productCard(visibleProducts[i]),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget cartBody() {
+    final items = products.where((p) => p.quantity > 0).toList();
+    return Column(
+      children: [
+        Container(
+          color: orange,
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          child: const Text('My Shopping Cart',
+            style: TextStyle(color: Colors.white,
+              fontWeight: FontWeight.bold, fontSize: 23)),
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? const Center(child: Text('Your cart is empty',
+                  style: TextStyle(fontSize: 18)))
+              : ListView(
+                  padding: const EdgeInsets.all(15),
+                  children: items.map((p) => Card(
+                    color: Colors.white,
+                    child: ListTile(
+                      leading: SizedBox(width: 55, height: 55,
+                        child: productImage(p)),
+                      title: Text(p.name),
+                      subtitle: Text('₹${p.price} × ${p.quantity}'),
+                      trailing: Text(
+                        '₹${(p.price * p.quantity).toStringAsFixed(0)}',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  )).toList(),
+                ),
+        ),
+        if (items.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: orange,
+                  padding: const EdgeInsets.all(16)),
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text(
+                      'Checkout and order system will be added next.')),
+                  );
+                },
+                child: Text('Total ₹${total.toStringAsFixed(0)}  •  Continue'),
               ),
             ),
           ),
-          Expanded(
-            child: filteredProducts.isEmpty
-                ? const Center(child: Text('No products found'))
-                : GridView.builder(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: filteredProducts.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      childAspectRatio: 0.72,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                    ),
-                    itemBuilder: (context, index) {
-                      final product = filteredProducts[index];
-                      return Card(
-                        color: Colors.white,
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Container(
-                                width: double.infinity,
-                                color: bg,
-                                child: product.image != null
-                                    ? Image.file(product.image!,
-                                        fit: BoxFit.cover)
-                                    : const Icon(
-                                        Icons.shopping_basket,
-                                        size: 65,
-                                        color: orange,
-                                      ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    product.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  Text(
-                                    product.category,
-                                    style: const TextStyle(
-                                      color: Colors.grey,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        '₹${product.price.toStringAsFixed(0)}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 17,
-                                        ),
-                                      ),
-                                      product.quantity == 0
-                                          ? IconButton.filled(
-                                              style: IconButton.styleFrom(
-                                                backgroundColor: orange,
-                                                foregroundColor: Colors.white,
-                                              ),
-                                              onPressed: () {
-                                                setState(() {
-                                                  product.quantity++;
-                                                });
-                                              },
-                                              icon: const Icon(Icons.add),
-                                            )
-                                          : Row(
-                                              children: [
-                                                InkWell(
-                                                  onTap: () {
-                                                    setState(() {
-                                                      product.quantity--;
-                                                    });
-                                                  },
-                                                  child: const Icon(
-                                                    Icons.remove_circle,
-                                                    color: orange,
-                                                  ),
-                                                ),
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.all(5),
-                                                  child: Text(
-                                                    '${product.quantity}',
-                                                    style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                  ),
-                                                ),
-                                                InkWell(
-                                                  onTap: () {
-                                                    setState(() {
-                                                      product.quantity++;
-                                                    });
-                                                  },
-                                                  child: const Icon(
-                                                    Icons.add_circle,
-                                                    color: orange,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: tab == 0 ? homeBody()
+          : tab == 1
+            ? ListView(children: [
+                header(),
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('All Categories',
+                    style: TextStyle(fontSize: 20,
+                      fontWeight: FontWeight.bold)),
+                ),
+                categoryList(),
+                ...categories.where((c) => c != 'All').map((c) =>
+                  ListTile(
+                    leading: const Icon(Icons.shopping_bag, color: orange),
+                    title: Text(c),
+                    onTap: () => setState(() {
+                      category = c;
+                      tab = 0;
+                    }),
+                  )),
+              ])
+            : tab == 2 ? cartBody()
+            : const Center(child: Text(
+                'Welcome to Mohalla Mart',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
       ),
-      bottomNavigationBar: Container(
-        color: Colors.white,
-        padding: const EdgeInsets.all(12),
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: orange,
-            padding: const EdgeInsets.symmetric(vertical: 15),
-          ),
-          onPressed: cartCount == 0
-              ? null
-              : () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        '$cartCount items | Total ₹${cartTotal.toStringAsFixed(0)}',
-                      ),
-                    ),
-                  );
-                },
-          child: Text(
-            cartCount == 0
-                ? 'Your Cart is Empty'
-                : 'View Cart  •  $cartCount Items  •  ₹${cartTotal.toStringAsFixed(0)}',
-          ),
-        ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => tab = i),
+        indicatorColor: orange.withOpacity(0.15),
+        destinations: [
+          const NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home, color: orange),
+            label: 'Home'),
+          const NavigationDestination(
+            icon: Icon(Icons.category_outlined),
+            selectedIcon: Icon(Icons.category, color: orange),
+            label: 'Categories'),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: cartCount > 0,
+              label: Text('$cartCount'),
+              child: const Icon(Icons.shopping_cart_outlined)),
+            selectedIcon: const Icon(Icons.shopping_cart, color: orange),
+            label: 'Cart'),
+          const NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person, color: orange),
+            label: 'Profile'),
+        ],
       ),
     );
   }
