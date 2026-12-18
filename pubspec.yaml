@@ -1,3 +1,4 @@
+
 name: mohalla_mart
 description: Mohalla Mart Grocery Delivery App
 publish_to: 'none'
@@ -7,9 +8,9 @@ environment:
   sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
-image_picker: ^1.1.2
   flutter:
     sdk: flutter
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:
