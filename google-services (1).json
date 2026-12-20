@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "295269939722",
+    "project_id": "mohalla-mart-a4c95",
+    "storage_bucket": "mohalla-mart-a4c95.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:295269939722:android:ff8135ac3b208716027df3",
+        "android_client_info": {
+          "package_name": "com.mohallamart.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKijOvDhmlYhr_tyoxPNoKSwQCG2PcXQU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:295269939722:android:2e073b41d836cd0a027df3",
+        "android_client_info": {
+          "package_name": "com.mohallamart.mohalla_mart"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKijOvDhmlYhr_tyoxPNoKSwQCG2PcXQU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
