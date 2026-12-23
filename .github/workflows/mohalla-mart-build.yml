@@ -16,7 +16,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -24,7 +24,55 @@ jobs:
           channel: stable
 
       - name: Create Android platform
-        run: flutter create --project-name mohalla_mart --platforms=android .
+        run: flutter create --org com.mohallamart --project-name mohalla_mart --platforms=android .
+
+      - name: Configure Firebase Gradle
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          android = Path("android")
+          settings = next(
+              (p for p in [android / "settings.gradle.kts",
+                           android / "settings.gradle"] if p.exists()),
+              None
+          )
+          app = next(
+              (p for p in [android / "app" / "build.gradle.kts",
+                           android / "app" / "build.gradle"] if p.exists()),
+              None
+          )
+
+          if settings is None or app is None:
+              raise SystemExit("Android Gradle files not found")
+
+          kts = settings.name.endswith(".kts")
+          settings_text = settings.read_text()
+          app_text = app.read_text()
+
+          if "com.google.gms.google-services" not in settings_text:
+              plugin = (
+                  '    id("com.google.gms.google-services") version "4.4.4" apply false\n'
+                  if kts else
+                  "    id 'com.google.gms.google-services' version '4.4.4' apply false\n"
+              )
+              settings_text = settings_text.replace(
+                  "plugins {", "plugins {\n" + plugin, 1
+              )
+
+          if "com.google.gms.google-services" not in app_text:
+              plugin = (
+                  '    id("com.google.gms.google-services")\n'
+                  if app.name.endswith(".kts") else
+                  "    id 'com.google.gms.google-services'\n"
+              )
+              app_text = app_text.replace(
+                  "plugins {", "plugins {\n" + plugin, 1
+              )
+
+          settings.write_text(settings_text)
+          app.write_text(app_text)
+          PY
 
       - name: Install dependencies
         run: flutter pub get
