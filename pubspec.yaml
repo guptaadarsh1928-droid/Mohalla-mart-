@@ -11,6 +11,8 @@ dependencies:
   flutter:
     sdk: flutter
   image_picker: ^1.1.2
+  firebase_core: ^4.2.1
+  cloud_firestore: ^6.1.0
 
 dev_dependencies:
   flutter_test:
