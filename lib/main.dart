@@ -1,10 +1,13 @@
-
+import 'package:firebase_core/firebase_core.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-void main() => runApp(const MohallaMart());
-
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+  runApp(const MohallaMart());
+}
 const green = Color(0xFF176B4D);
 const darkGreen = Color(0xFF104B37);
 const cream = Color(0xFFF5F8F5);
