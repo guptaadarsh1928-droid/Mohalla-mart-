@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Code
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -25,36 +25,12 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          cache: true
 
-      - name: Prepare Android Project
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          settings = Path("android/settings.gradle")
-          app = Path("android/app/build.gradle")
-
-          settings_text = settings.read_text()
-          app_text = app.read_text()
-
-          settings.write_text(settings_text)
-          app.write_text(app_text)
-          PY
+      - name: Generate Android Files
+        run: flutter create --platforms=android .
 
       - name: Install Dependencies
         run: flutter pub get
-
-      - name: Create Debug Keystore
-        run: |
-          mkdir -p ~/.android
-          keytool -genkeypair -v \
-            -keystore ~/.android/debug.keystore \
-            -storepass android \
-            -alias AndroidDebugKey \
-            -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA -keysize 2048 -validity 10000
 
       - name: Build APK
         run: flutter build apk --release
@@ -64,4 +40,3 @@ jobs:
         with:
           name: Mohalla-Mart-APK
           path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
