@@ -30,6 +30,62 @@ jobs:
       - name: Generate Android Files
         run: flutter create --platforms=android .
 
+      - name: Configure Firebase Google Services
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = next(
+              (Path("android") / name for name in
+               ["settings.gradle.kts", "settings.gradle"]
+               if (Path("android") / name).exists()), None)
+
+          app = next(
+              (Path("android/app") / name for name in
+               ["build.gradle.kts", "build.gradle"]
+               if (Path("android/app") / name).exists()), None)
+
+          if not settings or not app:
+              raise SystemExit("Android Gradle files not found")
+
+          if not Path("android/app/google-services.json").exists():
+              raise SystemExit("google-services.json not found")
+
+          kts = settings.name.endswith(".kts")
+          settings_text = settings.read_text()
+          app_text = app.read_text()
+
+          settings_plugin = (
+              '    id("com.google.gms.google-services") version "4.4.4" apply false'
+              if kts else
+              "    id 'com.google.gms.google-services' version '4.4.4' apply false"
+          )
+
+          app_plugin = (
+              '    id("com.google.gms.google-services")'
+              if app.name.endswith(".kts") else
+              "    id 'com.google.gms.google-services'"
+          )
+
+          if "com.google.gms.google-services" not in settings_text:
+              pos = settings_text.find("plugins {")
+              if pos < 0:
+                  raise SystemExit("Settings plugins block not found")
+              end = settings_text.find("}", pos)
+              settings_text = settings_text[:end] + settings_plugin + "\n" + settings_text[end:]
+
+          if "com.google.gms.google-services" not in app_text:
+              pos = app_text.find("plugins {")
+              if pos < 0:
+                  raise SystemExit("App plugins block not found")
+              end = app_text.find("}", pos)
+              app_text = app_text[:end] + app_plugin + "\n" + app_text[end:]
+
+          settings.write_text(settings_text)
+          app.write_text(app_text)
+          print("Firebase Google Services configured")
+          PY
+
       - name: Install Dependencies
         run: flutter pub get
 
