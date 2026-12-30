@@ -2,9 +2,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   runApp(const MohallaMart());
 }
 
@@ -15,6 +18,9 @@ const mint = Color(0xFFE3F2E9);
 const orange = Color(0xFFFF8A32);
 const dark = Color(0xFF24352D);
 
+// Authorized shopkeeper phone
+const shopkeeperPhone = '+918573962726';
+
 class Product {
   int id;
   String name;
@@ -22,7 +28,8 @@ class Product {
   double price;
   File? image;
 
-  Product(this.id, this.name, this.category, this.price, {this.image});
+  Product(this.id, this.name, this.category, this.price,
+      {this.image});
 }
 
 class MohallaMart extends StatelessWidget {
@@ -37,7 +44,6 @@ class MohallaMart extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: cream,
         colorScheme: ColorScheme.fromSeed(seedColor: green),
-        fontFamily: 'Roboto',
       ),
       home: const HomeScreen(),
     );
@@ -56,26 +62,16 @@ class _HomeScreenState extends State<HomeScreen> {
   int nextId = 9;
   String category = 'All Items';
   String search = '';
+  bool isShopkeeper = false;
 
   final picker = ImagePicker();
   final searchController = TextEditingController();
 
   final categories = [
-    'All Items',
-    'Milk',
-    'Bread',
-    'Snacks',
-    'Cold Drinks',
-    'Rice',
-    'Pulses',
-    'Oil',
-    'Spices',
-    'Cleaning',
-    'Personal Care',
-    'Biscuits',
-    'Chocolate',
-    'Flour',
-    'Others'
+    'All Items', 'Milk', 'Bread', 'Snacks',
+    'Cold Drinks', 'Rice', 'Pulses', 'Oil',
+    'Spices', 'Cleaning', 'Personal Care',
+    'Biscuits', 'Chocolate', 'Flour', 'Others'
   ];
 
   final List<Product> products = [
@@ -98,12 +94,14 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  int get cartCount => cart.values.fold(0, (a, b) => a + b);
+  int get cartCount =>
+      cart.values.fold(0, (a, b) => a + b);
 
   double get cartTotal {
     double total = 0;
     for (final entry in cart.entries) {
-      final matches = products.where((p) => p.id == entry.key);
+      final matches =
+          products.where((p) => p.id == entry.key);
       if (matches.isNotEmpty) {
         total += matches.first.price * entry.value;
       }
@@ -136,12 +134,43 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  Future<void> openShopkeeperLogin() async {
+    if (isShopkeeper) return;
+
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ShopkeeperOtpScreen(),
+      ),
+    );
+
+    if (result == true && mounted) {
+      setState(() => isShopkeeper = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Shopkeeper Login Successful'),
+        ),
+      );
+    }
+  }
+
+  Future<void> shopkeeperLogout() async {
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    setState(() => isShopkeeper = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Shopkeeper logged out')),
+    );
+  }
+
   Future<File?> chooseImage() async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
       ),
       builder: (ctx) => SafeArea(
         child: Column(
@@ -152,7 +181,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(
                 'Select Product Photo',
                 style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.bold),
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
             ListTile(
@@ -184,7 +215,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('Unable to open image picker')),
+            content: Text('Unable to open image picker'),
+          ),
         );
       }
       return null;
@@ -192,11 +224,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void productForm({Product? product}) {
+    if (!isShopkeeper) return;
+
     final nameController =
         TextEditingController(text: product?.name ?? '');
-
     final priceController = TextEditingController(
-        text: product == null ? '' : product.price.toString());
+      text: product == null ? '' : product.price.toString(),
+    );
 
     String selected = product?.category ?? 'Milk';
     File? photo = product?.image;
@@ -207,11 +241,14 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (ctx, refresh) => AlertDialog(
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24)),
+            borderRadius: BorderRadius.circular(24),
+          ),
           title: Text(
             product == null ? 'Add New Product' : 'Edit Product',
             style: const TextStyle(
-                color: dark, fontWeight: FontWeight.bold),
+              color: dark,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -235,8 +272,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         ? const Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add_a_photo,
-                                  size: 34, color: green),
+                              Icon(
+                                Icons.add_a_photo,
+                                size: 34,
+                                color: green,
+                              ),
                               SizedBox(height: 8),
                               Text('Add Product Photo'),
                             ],
@@ -244,7 +284,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         : ClipRRect(
                             borderRadius: BorderRadius.circular(18),
                             child: Image.file(
-                                photo!, fit: BoxFit.cover),
+                              photo!,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                   ),
                 ),
@@ -261,7 +303,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   controller: priceController,
                   keyboardType:
                       const TextInputType.numberWithOptions(
-                          decimal: true),
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Price (₹)',
                     border: OutlineInputBorder(),
@@ -276,10 +319,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   items: categories
                       .where((c) => c != 'All Items')
-                      .map((c) => DropdownMenuItem(
-                            value: c,
-                            child: Text(c),
-                          ))
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c,
+                          child: Text(c),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
@@ -305,24 +350,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 final price =
                     double.tryParse(priceController.text.trim());
 
-                if (name.isEmpty || price == null || price <= 0) {
+                if (name.isEmpty ||
+                    price == null ||
+                    price <= 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                        content: Text(
-                            'Enter a valid product name and price')),
+                      content: Text(
+                        'Enter a valid product name and price',
+                      ),
+                    ),
                   );
                   return;
                 }
 
                 setState(() {
                   if (product == null) {
-                    products.add(Product(
-                      nextId++,
-                      name,
-                      selected,
-                      price,
-                      image: photo,
-                    ));
+                    products.add(
+                      Product(
+                        nextId++,
+                        name,
+                        selected,
+                        price,
+                        image: photo,
+                      ),
+                    );
                   } else {
                     product.name = name;
                     product.price = price;
@@ -332,12 +383,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 });
 
                 Navigator.pop(dialogContext);
+                nameController.dispose();
+                priceController.dispose();
 
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(product == null
-                        ? 'Product added successfully'
-                        : 'Product updated'),
+                    content: Text(
+                      product == null
+                          ? 'Product added successfully'
+                          : 'Product updated',
+                    ),
                   ),
                 );
               },
@@ -350,6 +405,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void deleteProduct(Product p) {
+    if (!isShopkeeper) return;
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -410,7 +467,10 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [color, color == green ? darkGreen : orange],
+          colors: [
+            color,
+            color == green ? darkGreen : orange,
+          ],
         ),
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
@@ -428,7 +488,9 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: action,
           child: Padding(
             padding: const EdgeInsets.symmetric(
-                horizontal: 14, vertical: 11),
+              horizontal: 14,
+              vertical: 11,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -474,28 +536,35 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Stack(
               children: [
                 Positioned.fill(child: photo(p)),
-                Positioned(
-                  top: 7,
-                  right: 7,
-                  child: PopupMenuButton<String>(
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(
-                      Icons.more_vert,
-                      color: dark,
-                      size: 21,
+                if (isShopkeeper)
+                  Positioned(
+                    top: 7,
+                    right: 7,
+                    child: PopupMenuButton<String>(
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(
+                        Icons.more_vert,
+                        color: dark,
+                        size: 21,
+                      ),
+                      onSelected: (v) {
+                        if (v == 'edit') {
+                          productForm(product: p);
+                        }
+                        if (v == 'delete') deleteProduct(p);
+                      },
+                      itemBuilder: (ctx) => const [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Edit'),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Delete'),
+                        ),
+                      ],
                     ),
-                    onSelected: (v) {
-                      if (v == 'edit') productForm(product: p);
-                      if (v == 'delete') deleteProduct(p);
-                    },
-                    itemBuilder: (ctx) => const [
-                      PopupMenuItem(
-                          value: 'edit', child: Text('Edit')),
-                      PopupMenuItem(
-                          value: 'delete', child: Text('Delete')),
-                    ],
                   ),
-                ),
               ],
             ),
           ),
@@ -509,17 +578,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontWeight: FontWeight.bold, color: dark),
+                    fontWeight: FontWeight.bold,
+                    color: dark,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   p.category,
                   style: const TextStyle(
-                      fontSize: 11, color: Colors.grey),
+                    fontSize: 11,
+                    color: Colors.grey,
+                  ),
                 ),
                 const SizedBox(height: 7),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       '₹${p.price.toStringAsFixed(0)}',
@@ -558,11 +632,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 5),
+                              horizontal: 5,
+                            ),
                             child: Text(
                               '$count',
                               style: const TextStyle(
-                                  fontWeight: FontWeight.bold),
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                           InkWell(
@@ -598,7 +674,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(28)),
+                bottom: Radius.circular(28),
+              ),
             ),
             child: SafeArea(
               bottom: false,
@@ -635,7 +712,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             Text(
                               'Khushi Vihar Colony, Lucknow',
                               style: TextStyle(
-                                  color: Colors.white70, fontSize: 11),
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
                             ),
                           ],
                         ),
@@ -666,13 +745,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Text(
                     'Delivered to Your Doorstep!',
                     style: TextStyle(
-                        color: Colors.white, fontSize: 17),
+                      color: Colors.white,
+                      fontSize: 17,
+                    ),
                   ),
                   const SizedBox(height: 7),
                   const Text(
                     'Fresh products • Great prices • Quick delivery',
                     style: TextStyle(
-                        color: Colors.white70, fontSize: 11),
+                      color: Colors.white70,
+                      fontSize: 11,
+                    ),
                   ),
                   const SizedBox(height: 17),
                   Container(
@@ -687,8 +770,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           setState(() => search = v),
                       decoration: const InputDecoration(
                         hintText: 'Search products...',
-                        prefixIcon:
-                            Icon(Icons.search, color: green),
+                        prefixIcon: Icon(
+                          Icons.search,
+                          color: green,
+                        ),
                         border: InputBorder.none,
                         contentPadding:
                             EdgeInsets.symmetric(vertical: 13),
@@ -717,7 +802,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   '${categories.length - 1} Categories',
                   style: const TextStyle(
-                      color: Colors.grey, fontSize: 11),
+                    color: Colors.grey,
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
@@ -727,8 +814,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: SizedBox(
             height: 45,
             child: ListView.builder(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 13),
+              padding: const EdgeInsets.symmetric(horizontal: 13),
               scrollDirection: Axis.horizontal,
               itemCount: categories.length,
               itemBuilder: (ctx, i) {
@@ -736,8 +822,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 final active = category == c;
 
                 return Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                  ),
                   child: ChoiceChip(
                     label: Text(c),
                     selected: active,
@@ -751,9 +838,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                     side: BorderSide(
-                        color: active
-                            ? green
-                            : Colors.grey.shade200),
+                      color: active
+                          ? green
+                          : Colors.grey.shade200,
+                    ),
                   ),
                 );
               },
@@ -774,11 +862,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: dark,
                   ),
                 ),
-                premiumButton(
-                  '＋ Add Product',
-                  () => productForm(),
-                  color: orange,
-                ),
+                if (isShopkeeper)
+                  premiumButton(
+                    '＋ Add Product',
+                    () => productForm(),
+                    color: orange,
+                  ),
               ],
             ),
           ),
@@ -788,13 +877,13 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Padding(
               padding: EdgeInsets.all(35),
               child: Center(
-                  child: Text('No products found')),
+                child: Text('No products found'),
+              ),
             ),
           )
         else
           SliverPadding(
-            padding:
-                const EdgeInsets.fromLTRB(14, 0, 14, 20),
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
             sliver: SliverGrid(
               delegate: SliverChildBuilderDelegate(
                 (ctx, i) => productCard(filteredProducts[i]),
@@ -826,14 +915,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.shopping_cart_outlined,
-                          size: 65, color: green),
+                      Icon(
+                        Icons.shopping_cart_outlined,
+                        size: 65,
+                        color: green,
+                      ),
                       SizedBox(height: 12),
                       Text(
                         'Your cart is empty',
                         style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold),
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       Text('Add some products to get started'),
                     ],
@@ -844,26 +937,25 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     ...items.map(
                       (p) => Container(
-                        margin:
-                            const EdgeInsets.only(bottom: 12),
+                        margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius:
-                              BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(18),
                           boxShadow: [
                             BoxShadow(
                               color: green.withOpacity(.06),
                               blurRadius: 10,
-                            )
+                            ),
                           ],
                         ),
                         child: Row(
                           children: [
                             SizedBox(
-                                width: 65,
-                                height: 65,
-                                child: photo(p)),
+                              width: 65,
+                              height: 65,
+                              child: photo(p),
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -873,11 +965,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Text(
                                     p.name,
                                     style: const TextStyle(
-                                        fontWeight:
-                                            FontWeight.bold),
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                   Text(
-                                      '₹${p.price.toStringAsFixed(0)}'),
+                                    '₹${p.price.toStringAsFixed(0)}',
+                                  ),
                                 ],
                               ),
                             ),
@@ -887,16 +980,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                   onPressed: () =>
                                       quantity(p, -1),
                                   icon: const Icon(
-                                      Icons.remove_circle,
-                                      color: green),
+                                    Icons.remove_circle,
+                                    color: green,
+                                  ),
                                 ),
                                 Text('${cart[p.id]}'),
                                 IconButton(
                                   onPressed: () =>
                                       quantity(p, 1),
                                   icon: const Icon(
-                                      Icons.add_circle,
-                                      color: green),
+                                    Icons.add_circle,
+                                    color: green,
+                                  ),
                                 ),
                               ],
                             ),
@@ -913,19 +1008,20 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: const BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(24)),
+                top: Radius.circular(24),
+              ),
             ),
             child: Column(
               children: [
                 Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
                       'Total Amount',
                       style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold),
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     Text(
                       '₹${cartTotal.toStringAsFixed(0)}',
@@ -960,7 +1056,8 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22)),
+          borderRadius: BorderRadius.circular(22),
+        ),
         title: const Text('Checkout'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1003,8 +1100,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: green,
-                foregroundColor: Colors.white),
+              backgroundColor: green,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () {
               setState(() {
                 orders.insert(
@@ -1016,10 +1114,10 @@ class _HomeScreenState extends State<HomeScreen> {
               });
 
               Navigator.pop(ctx);
-
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                    content: Text('Order placed successfully!')),
+                  content: Text('Order placed successfully!'),
+                ),
               );
             },
             child: const Text('Place Order'),
@@ -1039,14 +1137,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.receipt_long_outlined,
-                          size: 65, color: green),
+                      Icon(
+                        Icons.receipt_long_outlined,
+                        size: 65,
+                        color: green,
+                      ),
                       SizedBox(height: 12),
                       Text(
                         'No orders yet',
                         style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold),
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
@@ -1059,20 +1161,23 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: ListTile(
                       leading: const CircleAvatar(
                         backgroundColor: mint,
-                        child:
-                            Icon(Icons.receipt, color: green),
+                        child: Icon(
+                          Icons.receipt,
+                          color: green,
+                        ),
                       ),
                       title: Text(
                         orders[i],
                         style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
                       ),
-                      subtitle:
-                          const Text('Cash on Delivery'),
+                      subtitle: const Text('Cash on Delivery'),
                       trailing: const Icon(
-                          Icons.check_circle,
-                          color: green),
+                        Icons.check_circle,
+                        color: green,
+                      ),
                     ),
                   ),
                 ),
@@ -1088,41 +1193,48 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 25),
         Container(
           padding: const EdgeInsets.all(22),
-          margin:
-              const EdgeInsets.symmetric(horizontal: 18),
+          margin: const EdgeInsets.symmetric(horizontal: 18),
           width: double.infinity,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-                colors: [green, darkGreen]),
+              colors: [green, darkGreen],
+            ),
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
                 color: green.withOpacity(.2),
                 blurRadius: 15,
                 offset: const Offset(0, 7),
-              )
+              ),
             ],
           ),
-          child: const Column(
+          child: Column(
             children: [
-              CircleAvatar(
+              const CircleAvatar(
                 radius: 38,
                 backgroundColor: Colors.white,
-                child: Icon(Icons.person,
-                    color: green, size: 42),
+                child: Icon(
+                  Icons.person,
+                  color: green,
+                  size: 42,
+                ),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               Text(
-                'Mohalla Mart Customer',
-                style: TextStyle(
+                isShopkeeper
+                    ? 'Mohalla Mart Shopkeeper'
+                    : 'Mohalla Mart Customer',
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               Text(
-                'Welcome to Mohalla Mart',
-                style: TextStyle(color: Colors.white70),
+                isShopkeeper
+                    ? 'Shopkeeper mode active'
+                    : 'Welcome to Mohalla Mart',
+                style: const TextStyle(color: Colors.white70),
               ),
             ],
           ),
@@ -1137,6 +1249,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Icons.shopping_bag_outlined,
           'My Orders',
           '${orders.length} orders',
+          onTap: () => setState(() => tab = 2),
         ),
         profileTile(
           Icons.support_agent,
@@ -1148,6 +1261,20 @@ class _HomeScreenState extends State<HomeScreen> {
           'About Us',
           'Your neighbourhood store',
         ),
+        if (!isShopkeeper)
+          profileTile(
+            Icons.storefront,
+            'Shopkeeper Login',
+            'Login with mobile OTP',
+            onTap: openShopkeeperLogin,
+          )
+        else
+          profileTile(
+            Icons.logout,
+            'Shopkeeper Logout',
+            'Exit shopkeeper mode',
+            onTap: shopkeeperLogout,
+          ),
       ],
     );
   }
@@ -1158,9 +1285,11 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(20, 50, 20, 22),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-            colors: [green, darkGreen]),
+          colors: [green, darkGreen],
+        ),
         borderRadius: BorderRadius.vertical(
-            bottom: Radius.circular(25)),
+          bottom: Radius.circular(25),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1176,7 +1305,9 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(
             subtitle,
             style: const TextStyle(
-                color: Colors.white70, fontSize: 12),
+              color: Colors.white70,
+              fontSize: 12,
+            ),
           ),
         ],
       ),
@@ -1184,7 +1315,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget profileTile(
-      IconData icon, String title, String subtitle) {
+    IconData icon,
+    String title,
+    String subtitle, {
+    VoidCallback? onTap,
+  }) {
     return Container(
       margin: const EdgeInsets.fromLTRB(18, 5, 18, 8),
       decoration: BoxDecoration(
@@ -1192,6 +1327,7 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(16),
       ),
       child: ListTile(
+        onTap: onTap,
         leading: CircleAvatar(
           backgroundColor: mint,
           child: Icon(icon, color: green),
@@ -1228,7 +1364,7 @@ class _HomeScreenState extends State<HomeScreen> {
               color: green.withOpacity(.08),
               blurRadius: 15,
               offset: const Offset(0, -4),
-            )
+            ),
           ],
         ),
         child: NavigationBar(
@@ -1246,23 +1382,248 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             NavigationDestination(
               icon: Icon(Icons.shopping_cart_outlined),
-              selectedIcon:
-                  Icon(Icons.shopping_cart, color: green),
+              selectedIcon: Icon(
+                Icons.shopping_cart,
+                color: green,
+              ),
               label: 'Cart',
             ),
             NavigationDestination(
               icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon:
-                  Icon(Icons.receipt_long, color: green),
+              selectedIcon: Icon(
+                Icons.receipt_long,
+                color: green,
+              ),
               label: 'Orders',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),
-              selectedIcon:
-                  Icon(Icons.person, color: green),
+              selectedIcon: Icon(Icons.person, color: green),
               label: 'Profile',
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// SHOPKEEPER OTP LOGIN SCREEN
+
+class ShopkeeperOtpScreen extends StatefulWidget {
+  const ShopkeeperOtpScreen({super.key});
+
+  @override
+  State<ShopkeeperOtpScreen> createState() =>
+      _ShopkeeperOtpScreenState();
+}
+
+class _ShopkeeperOtpScreenState
+    extends State<ShopkeeperOtpScreen> {
+  final auth = FirebaseAuth.instance;
+  final otpController = TextEditingController();
+
+  String verificationId = '';
+  String message = 'OTP भेजा जा रहा है...';
+  bool codeSent = false;
+  bool loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    sendOtp();
+  }
+
+  Future<void> sendOtp() async {
+    if (!mounted) return;
+    setState(() {
+      loading = true;
+      message = 'OTP भेजा जा रहा है...';
+    });
+
+    try {
+      await auth.verifyPhoneNumber(
+        phoneNumber: shopkeeperPhone,
+        timeout: const Duration(seconds: 60),
+
+        verificationCompleted: (credential) async {
+          await verifyCredential(credential);
+        },
+
+        verificationFailed: (error) {
+          if (!mounted) return;
+          setState(() {
+            loading = false;
+            message = error.message ??
+                'OTP भेजने में समस्या हुई';
+          });
+        },
+
+        codeSent: (id, token) {
+          if (!mounted) return;
+          setState(() {
+            verificationId = id;
+            codeSent = true;
+            loading = false;
+            message = 'OTP आपके मोबाइल पर भेज दिया गया है';
+          });
+        },
+
+        codeAutoRetrievalTimeout: (id) {
+          verificationId = id;
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        message = 'Error: $e';
+      });
+    }
+  }
+
+  Future<void> verifyCredential(
+    PhoneAuthCredential credential,
+  ) async {
+    try {
+      final result =
+          await auth.signInWithCredential(credential);
+
+      final phone = result.user?.phoneNumber;
+
+      if (phone == shopkeeperPhone) {
+        if (mounted) Navigator.pop(context, true);
+      } else {
+        await auth.signOut();
+        if (!mounted) return;
+        setState(() {
+          loading = false;
+          message = 'यह नंबर Shopkeeper के लिए अधिकृत नहीं है';
+        });
+      }
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        message = e.message ?? 'OTP verification failed';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        message = 'Verification failed: $e';
+      });
+    }
+  }
+
+  Future<void> verifyOtp() async {
+    if (otpController.text.trim().length != 6) {
+      setState(() => message = '6 अंकों का OTP डालें');
+      return;
+    }
+
+    if (verificationId.isEmpty) {
+      setState(() => message = 'पहले OTP प्राप्त करें');
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      message = 'OTP जाँचा जा रहा है...';
+    });
+
+    final credential = PhoneAuthProvider.credential(
+      verificationId: verificationId,
+      smsCode: otpController.text.trim(),
+    );
+
+    await verifyCredential(credential);
+  }
+
+  @override
+  void dispose() {
+    otpController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: cream,
+      appBar: AppBar(
+        title: const Text('Shopkeeper Login'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.storefront,
+                size: 70,
+                color: green,
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'Shopkeeper Verification',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                  color: dark,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Registered shopkeeper mobile number',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 15),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              if (codeSent)
+                TextField(
+                  controller: otpController,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'Enter OTP',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              const SizedBox(height: 15),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: green,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.all(15),
+                  ),
+                  onPressed: loading
+                      ? null
+                      : (codeSent ? verifyOtp : sendOtp),
+                  child: Text(
+                    loading
+                        ? 'Please wait...'
+                        : codeSent
+                            ? 'Verify OTP'
+                            : 'Send OTP',
+                  ),
+                ),
+              ),
+              if (codeSent)
+                TextButton(
+                  onPressed: loading ? null : sendOtp,
+                  child: const Text('Resend OTP'),
+                ),
+            ],
+          ),
         ),
       ),
     );
