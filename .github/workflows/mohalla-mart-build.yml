@@ -30,67 +30,75 @@ jobs:
       - name: Generate Android Files
         run: flutter create --platforms=android .
 
-      - name: Configure Firebase Google Services
+      - name: Set Android Package Name and Firebase
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
+
+          app = Path("android/app")
+          settings_dir = Path("android")
+
+          gradle = next(
+              (app / n for n in ["build.gradle.kts", "build.gradle"]
+               if (app / n).exists()), None)
 
           settings = next(
-              (Path("android") / name for name in
-               ["settings.gradle.kts", "settings.gradle"]
-               if (Path("android") / name).exists()), None)
+              (settings_dir / n for n in ["settings.gradle.kts", "settings.gradle"]
+               if (settings_dir / n).exists()), None)
 
-          app = next(
-              (Path("android/app") / name for name in
-               ["build.gradle.kts", "build.gradle"]
-               if (Path("android/app") / name).exists()), None)
-
-          if not settings or not app:
+          if not gradle or not settings:
               raise SystemExit("Android Gradle files not found")
 
-          if not Path("android/app/google-services.json").exists():
+          google_json = app / "google-services.json"
+          if not google_json.exists():
               raise SystemExit("google-services.json not found")
 
-          kts = settings.name.endswith(".kts")
-          settings_text = settings.read_text()
-          app_text = app.read_text()
+          text = gradle.read_text()
+          package = "com.mohallamart.app"
 
-          settings_plugin = (
-              '    id("com.google.gms.google-services") version "4.4.4" apply false'
-              if kts else
-              "    id 'com.google.gms.google-services' version '4.4.4' apply false"
-          )
+          if gradle.name.endswith(".kts"):
+              text = re.sub(
+                  r'applicationId\s*=\s*"[^"]+"',
+                  f'applicationId = "{package}"',
+                  text)
+          else:
+              text = re.sub(
+                  r'applicationId\s+"[^"]+"',
+                  f'applicationId "{package}"',
+                  text)
 
-          app_plugin = (
-              '    id("com.google.gms.google-services")'
-              if app.name.endswith(".kts") else
-              "    id 'com.google.gms.google-services'"
-          )
+          gradle.write_text(text)
 
-          if "com.google.gms.google-services" not in settings_text:
-              pos = settings_text.find("plugins {")
+          st = settings.read_text()
+          if "com.google.gms.google-services" not in st:
+              line = ('    id("com.google.gms.google-services") version "4.4.4" apply false'
+                      if settings.name.endswith(".kts") else
+                      "    id 'com.google.gms.google-services' version '4.4.4' apply false")
+              pos = st.find("plugins {")
               if pos < 0:
                   raise SystemExit("Settings plugins block not found")
-              end = settings_text.find("}", pos)
-              settings_text = settings_text[:end] + settings_plugin + "\n" + settings_text[end:]
+              end = st.find("}", pos)
+              st = st[:end] + line + "\n" + st[end:]
+              settings.write_text(st)
 
-          if "com.google.gms.google-services" not in app_text:
-              pos = app_text.find("plugins {")
+          text = gradle.read_text()
+          if "com.google.gms.google-services" not in text:
+              line = ('    id("com.google.gms.google-services")'
+                      if gradle.name.endswith(".kts") else
+                      "    id 'com.google.gms.google-services'")
+              pos = text.find("plugins {")
               if pos < 0:
                   raise SystemExit("App plugins block not found")
-              end = app_text.find("}", pos)
-              app_text = app_text[:end] + app_plugin + "\n" + app_text[end:]
+              end = text.find("}", pos)
+              text = text[:end] + line + "\n" + text[end:]
+              gradle.write_text(text)
 
-          settings.write_text(settings_text)
-          app.write_text(app_text)
-          print("Firebase Google Services configured")
+          print("Package name and Firebase plugin configured")
           PY
 
       - name: Install Dependencies
         run: flutter pub get
-
-      - name: Check Java Version
-        run: java -version
 
       - name: Build APK
         run: flutter build apk --release
