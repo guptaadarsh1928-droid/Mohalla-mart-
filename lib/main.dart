@@ -5,11 +5,15 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 const green = Color(0xFF176B4D);
+const darkGreen = Color(0xFF104B37);
 const orange = Color(0xFFFF8A32);
-const cream = Color(0xFFF5F8F5);
+const cream = Color(0xFFF5F8F5;
 
-// यहां अपना अधिकृत Shopkeeper नंबर डालना है।
+// अपना अधिकृत Shopkeeper नंबर डालें।
 const shopkeeperPhone = '+91XXXXXXXXXX';
+
+// Delivery PIN का शुरुआती डेमो PIN।
+const deliveryPin = '2468';
 
 const categories = [
   'सभी सामान',
@@ -33,14 +37,40 @@ final auth = FirebaseAuth.instance;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
 
-  // ग्राहक को ऑर्डर हिस्ट्री देने के लिए anonymous account
-  if (auth.currentUser == null) {
-    await auth.signInAnonymously();
+  try {
+    await Firebase.initializeApp();
+    if (auth.currentUser == null) {
+      await auth.signInAnonymously()
+          .timeout(const Duration(seconds: 20));
+    }
+    runApp(const MohallaMart());
+  } catch (e) {
+    runApp(StartupError(error: e.toString()));
   }
+}
 
-  runApp(const MohallaMart());
+class StartupError extends StatelessWidget {
+  final String error;
+  const StartupError({super.key, required this.error});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        backgroundColor: cream,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: SelectableText(
+              'Mohalla Mart Startup Error\n\n$error',
+              style: const TextStyle(color: Colors.red, fontSize: 16),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class MohallaMart extends StatelessWidget {
@@ -55,18 +85,25 @@ class MohallaMart extends StatelessWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: green),
         scaffoldBackgroundColor: cream,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: cream,
+          foregroundColor: darkGreen,
+        ),
       ),
-      home: const HomePage(),
+      home: const CustomerHome(),
     );
   }
 }
 
 class Product {
-  final String id, name, category, image;
+  final String id;
+  final String name;
+  final String category;
+  final String image;
   final double price;
   final int stock;
 
-  Product({
+  const Product({
     required this.id,
     required this.name,
     required this.category,
@@ -88,27 +125,24 @@ class Product {
   }
 }
 
-class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+class CustomerHome extends StatefulWidget {
+  const CustomerHome({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<CustomerHome> createState() => _CustomerHomeState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _CustomerHomeState extends State<CustomerHome> {
   String category = 'सभी सामान';
   String search = '';
   int tab = 0;
   final Map<String, int> cart = {};
 
-  CollectionReference get products => db.collection('products');
-  CollectionReference get orders => db.collection('orders');
-
   int get cartCount => cart.values.fold(0, (a, b) => a + b);
 
-  double total(List<Product> list) {
+  double total(List<Product> products) {
     double sum = 0;
-    for (final p in list) {
+    for (final p in products) {
       sum += p.price * (cart[p.id] ?? 0);
     }
     return sum;
@@ -117,7 +151,7 @@ class _HomePageState extends State<HomePage> {
   void add(Product p) {
     if ((cart[p.id] ?? 0) >= p.stock) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('इतना स्टॉक उपलब्ध नहीं है')),
+        const SnackBar(content: Text('स्टॉक उपलब्ध नहीं है')),
       );
       return;
     }
@@ -135,7 +169,7 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Future<void> checkout(List<Product> list) async {
+  Future<void> checkout(List<Product> products) async {
     if (cart.isEmpty) return;
 
     final name = TextEditingController();
@@ -150,14 +184,20 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: name,
-                decoration: const InputDecoration(labelText: 'नाम')),
-              TextField(controller: phone,
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'आपका नाम'),
+              ),
+              TextField(
+                controller: phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'मोबाइल नंबर')),
-              TextField(controller: address,
-                decoration: const InputDecoration(labelText: 'पूरा पता')),
-              const SizedBox(height: 12),
+                decoration: const InputDecoration(labelText: 'मोबाइल नंबर'),
+              ),
+              TextField(
+                controller: address,
+                decoration: const InputDecoration(labelText: 'पूरा पता'),
+              ),
+              const SizedBox(height: 10),
               const Text('पेमेंट: Cash on Delivery'),
             ],
           ),
@@ -176,38 +216,36 @@ class _HomePageState extends State<HomePage> {
     );
 
     if (ok != true) return;
+
     if (name.text.trim().isEmpty ||
         phone.text.trim().length < 10 ||
         address.text.trim().isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('सही नाम, मोबाइल और पता भरें')),
+          const SnackBar(content: Text('सही जानकारी भरें')),
         );
       }
       return;
     }
 
-    final items = <Map<String, dynamic>>[];
-    for (final p in list) {
-      final q = cart[p.id] ?? 0;
-      if (q > 0) {
-        items.add({
-          'productId': p.id,
-          'name': p.name,
-          'price': p.price,
-          'quantity': q,
-        });
-      }
-    }
+    final items = products
+        .where((p) => (cart[p.id] ?? 0) > 0)
+        .map((p) => {
+              'productId': p.id,
+              'name': p.name,
+              'price': p.price,
+              'quantity': cart[p.id],
+            })
+        .toList();
 
     try {
-      await orders.add({
+      await db.collection('orders').add({
         'customerUid': auth.currentUser!.uid,
         'customerName': name.text.trim(),
         'phone': phone.text.trim(),
         'address': address.text.trim(),
         'items': items,
-        'total': total(list),
+        'total': total(products),
         'paymentMethod': 'COD',
         'paymentStatus': 'Pending',
         'status': 'नया ऑर्डर',
@@ -215,15 +253,17 @@ class _HomePageState extends State<HomePage> {
       });
 
       if (!mounted) return;
-      setState(() => cart.clear());
+      setState(() {
+        cart.clear();
+        tab = 2;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ऑर्डर भेज दिया गया!')),
+        const SnackBar(content: Text('आपका ऑर्डर भेज दिया गया!')),
       );
-      setState(() => tab = 2);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('ऑर्डर Error: $e')),
+          SnackBar(content: Text('Order Error: $e')),
         );
       }
     }
@@ -232,14 +272,16 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot>(
-      stream: products.snapshots(),
+      stream: db.collection('products').snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Mohalla Mart')),
-            body: Center(child: Text('Firestore Error: ${snapshot.error}')),
+            body: Center(
+              child: Text('Product Error:\n${snapshot.error}'),
+            ),
           );
         }
+
         if (!snapshot.hasData) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
@@ -252,25 +294,39 @@ class _HomePageState extends State<HomePage> {
             .toList();
 
         final shown = all.where((p) {
-          final c = category == 'सभी सामान' || p.category == category;
-          final s = p.name.toLowerCase().contains(search.toLowerCase());
-          return c && s;
+          final matchCategory =
+              category == 'सभी सामान' || p.category == category;
+          final matchSearch =
+              p.name.toLowerCase().contains(search.toLowerCase());
+          return matchCategory && matchSearch;
         }).toList();
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Mohalla Mart',
-              style: TextStyle(fontWeight: FontWeight.bold, color: green)),
+            title: const Text(
+              'Mohalla Mart',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
             actions: [
               IconButton(
-                tooltip: 'Shopkeeper Login',
+                tooltip: 'Shopkeeper',
                 onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (_) => const ShopkeeperLogin(),
                   ),
                 ),
-                icon: const Icon(Icons.storefront, color: green),
+                icon: const Icon(Icons.storefront),
+              ),
+              IconButton(
+                tooltip: 'Delivery',
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const DeliveryLogin(),
+                  ),
+                ),
+                icon: const Icon(Icons.delivery_dining),
               ),
               IconButton(
                 onPressed: () => setState(() => tab = 1),
@@ -292,11 +348,17 @@ class _HomePageState extends State<HomePage> {
             onDestinationSelected: (v) => setState(() => tab = v),
             destinations: const [
               NavigationDestination(
-                icon: Icon(Icons.home_outlined), label: 'होम'),
+                icon: Icon(Icons.home_outlined),
+                label: 'होम',
+              ),
               NavigationDestination(
-                icon: Icon(Icons.shopping_cart_outlined), label: 'कार्ट'),
+                icon: Icon(Icons.shopping_cart_outlined),
+                label: 'कार्ट',
+              ),
               NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined), label: 'ऑर्डर'),
+                icon: Icon(Icons.receipt_long_outlined),
+                label: 'ऑर्डर',
+              ),
             ],
           ),
         );
@@ -313,21 +375,35 @@ class _HomePageState extends State<HomePage> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             gradient: const LinearGradient(
-              colors: [green, Color(0xFF27966B)],
+              colors: [darkGreen, green, Color(0xFF27966B)],
             ),
           ),
           child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('आपके मोहल्ले की दुकान',
-                style: TextStyle(color: Colors.white,
-                  fontSize: 22, fontWeight: FontWeight.bold)),
-              SizedBox(height: 6),
-              Text('हर रोज का सामान, आपके दरवाजे तक!',
-                style: TextStyle(color: Colors.white)),
-              SizedBox(height: 6),
-              Text('Khushi Vihar Colony, Lucknow',
-                style: TextStyle(color: Colors.white70)),
+              Text(
+                'आपके मोहल्ले की दुकान',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              SizedBox(height: 7),
+              Text(
+                'हर रोज का सामान, आपके दरवाजे तक!',
+                style: TextStyle(color: Colors.white),
+              ),
+              SizedBox(height: 7),
+              Text(
+                'Khushi Vihar Colony, Lucknow',
+                style: TextStyle(color: Colors.white70),
+              ),
+              SizedBox(height: 5),
+              Text(
+                '2 KM Delivery Area',
+                style: TextStyle(color: Colors.white70),
+              ),
             ],
           ),
         ),
@@ -345,10 +421,12 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ),
-        const SizedBox(height: 15),
-        const Text('कैटेगरी',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
+        const Text(
+          'कैटेगरी',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 9),
         SizedBox(
           height: 43,
           child: ListView(
@@ -364,15 +442,19 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(height: 15),
-        Text('सामान (${items.length})',
-          style: const TextStyle(fontSize: 19,
-            fontWeight: FontWeight.bold)),
+        Text(
+          'आपके लिए सामान (${items.length})',
+          style: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         const SizedBox(height: 10),
         if (items.isEmpty)
-          const Center(child: Padding(
+          const Padding(
             padding: EdgeInsets.all(25),
-            child: Text('अभी सामान उपलब्ध नहीं है'),
-          )),
+            child: Center(child: Text('अभी सामान उपलब्ध नहीं है')),
+          ),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -403,14 +485,20 @@ class _HomePageState extends State<HomePage> {
         children: [
           Expanded(
             child: p.image.isEmpty
-                ? const Center(child: Icon(Icons.shopping_basket,
-                    size: 55, color: green))
+                ? const Center(
+                    child: Icon(
+                      Icons.shopping_basket,
+                      size: 55,
+                      color: green,
+                    ),
+                  )
                 : Image.network(
                     p.image,
                     width: double.infinity,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        const Icon(Icons.image_not_supported, size: 45),
+                    errorBuilder: (_, __, ___) => const Center(
+                      child: Icon(Icons.image_not_supported, size: 40),
+                    ),
                   ),
           ),
           Padding(
@@ -418,24 +506,35 @@ class _HomePageState extends State<HomePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.name, maxLines: 2,
+                Text(
+                  p.name,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-                Text(p.category,
-                  style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  p.category,
+                  style: const TextStyle(fontSize: 11, color: Colors.grey),
+                ),
                 const SizedBox(height: 5),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('₹${p.price.toStringAsFixed(0)}',
-                      style: const TextStyle(fontWeight: FontWeight.bold,
-                        fontSize: 16)),
+                    Text(
+                      '₹${p.price.toStringAsFixed(0)}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
                     q == 0
                         ? FilledButton(
                             style: FilledButton.styleFrom(
                               backgroundColor: green,
                               minimumSize: const Size(55, 34),
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
                             ),
                             onPressed: () => add(p),
                             child: const Text('ADD'),
@@ -444,7 +543,9 @@ class _HomePageState extends State<HomePage> {
                             children: [
                               smallButton(Icons.remove, () => minus(p)),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
                                 child: Text('$q'),
                               ),
                               smallButton(Icons.add, () => add(p)),
@@ -466,7 +567,9 @@ class _HomePageState extends State<HomePage> {
       child: Container(
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
-          color: green, borderRadius: BorderRadius.circular(6)),
+          color: green,
+          borderRadius: BorderRadius.circular(6),
+        ),
         child: Icon(icon, size: 15, color: Colors.white),
       ),
     );
@@ -474,11 +577,14 @@ class _HomePageState extends State<HomePage> {
 
   Widget cartPage(List<Product> all) {
     final selected = all.where((p) => (cart[p.id] ?? 0) > 0).toList();
+
     return ListView(
       padding: const EdgeInsets.all(15),
       children: [
-        const Text('आपका कार्ट',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+        const Text(
+          'आपका कार्ट',
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+        ),
         if (selected.isEmpty)
           const Padding(
             padding: EdgeInsets.all(30),
@@ -502,13 +608,16 @@ class _HomePageState extends State<HomePage> {
           ),
         )),
         const SizedBox(height: 15),
-        Text('कुल ₹${total(all).toStringAsFixed(0)}',
-          style: const TextStyle(fontSize: 21,
-            fontWeight: FontWeight.bold)),
+        Text(
+          'कुल ₹${total(all).toStringAsFixed(0)}',
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 12),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: orange, padding: const EdgeInsets.all(15)),
+            backgroundColor: orange,
+            padding: const EdgeInsets.all(15),
+          ),
           onPressed: selected.isEmpty ? null : () => checkout(all),
           child: const Text('Cash on Delivery से ऑर्डर करें'),
         ),
@@ -518,17 +627,25 @@ class _HomePageState extends State<HomePage> {
 
   Widget ordersPage() {
     final uid = auth.currentUser?.uid;
-    if (uid == null) return const Center(child: Text('लॉगिन उपलब्ध नहीं'));
+    if (uid == null) {
+      return const Center(child: Text('लॉगिन उपलब्ध नहीं'));
+    }
+
     return StreamBuilder<QuerySnapshot>(
       stream: db.collection('orders')
           .where('customerUid', isEqualTo: uid)
           .snapshots(),
       builder: (context, s) {
-        if (s.hasError) return Center(child: Text('${s.error}'));
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        if (s.hasError) {
+          return Center(child: Text('Order Error: ${s.error}'));
+        }
+        if (!s.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         if (s.data!.docs.isEmpty) {
           return const Center(child: Text('अभी कोई ऑर्डर नहीं है'));
         }
+
         return ListView(
           padding: const EdgeInsets.all(12),
           children: s.data!.docs.map((d) {
@@ -537,7 +654,9 @@ class _HomePageState extends State<HomePage> {
               child: ListTile(
                 leading: const Icon(Icons.receipt_long, color: green),
                 title: Text('ऑर्डर ₹${x['total']}'),
-                subtitle: Text('${x['status']} • Cash on Delivery'),
+                subtitle: Text(
+                  '${x['status']} • Cash on Delivery',
+                ),
               ),
             );
           }).toList(),
@@ -546,6 +665,8 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
+
+// SHOPKEEPER LOGIN
 
 class ShopkeeperLogin extends StatefulWidget {
   const ShopkeeperLogin({super.key});
@@ -563,26 +684,75 @@ class _ShopkeeperLoginState extends State<ShopkeeperLogin> {
   bool busy = false;
 
   Future<void> sendOtp() async {
-    setState(() { busy = true; message = ''; });
-    await auth.verifyPhoneNumber(
-      phoneNumber: phone.text.trim(),
-      verificationCompleted: (credential) => login(credential),
-      verificationFailed: (e) {
-        if (mounted) setState(() {
-          busy = false;
-          message = e.message ?? e.code;
-        });
-      },
-      codeSent: (id, token) {
-        if (mounted) setState(() {
+    if (phone.text.trim() == '+91XXXXXXXXXX') {
+      setState(() => message = 'पहले Shopkeeper नंबर कोड में डालें');
+      return;
+    }
+
+    setState(() {
+      busy = true;
+      message = '';
+    });
+
+    try {
+      await auth.verifyPhoneNumber(
+        phoneNumber: phone.text.trim(),
+        verificationCompleted: login,
+        verificationFailed: (e) {
+          if (mounted) {
+            setState(() {
+              busy = false;
+              message = e.message ?? e.code;
+            });
+          }
+        },
+        codeSent: (id, token) {
+          if (mounted) {
+            setState(() {
+              verificationId = id;
+              sent = true;
+              busy = false;
+              message = 'OTP भेज दिया गया है';
+            });
+          }
+        },
+        codeAutoRetrievalTimeout: (id) {
           verificationId = id;
-          sent = true;
+        },
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
           busy = false;
-          message = 'OTP भेज दिया गया है';
+          message = '$e';
         });
-      },
-      codeAutoRetrievalTimeout: (id) => verificationId = id,
-    );
+      }
+    }
+  }
+
+  Future<void> login(PhoneAuthCredential credential) async {
+    try {
+      final result = await auth.signInWithCredential(credential);
+
+      if (result.user?.phoneNumber != shopkeeperPhone) {
+        await auth.signOut();
+        await auth.signInAnonymously();
+        throw Exception('यह Shopkeeper नंबर अधिकृत नहीं है');
+      }
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ShopkeeperPanel()),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          message = '$e';
+        });
+      }
+    }
   }
 
   Future<void> verifyOtp() async {
@@ -593,23 +763,7 @@ class _ShopkeeperLoginState extends State<ShopkeeperLogin> {
       );
       await login(credential);
     } catch (e) {
-      if (mounted) setState(() { busy = false; message = '$e'; });
-    }
-  }
-
-  Future<void> login(PhoneAuthCredential credential) async {
-    try {
-      final result = await auth.signInWithCredential(credential);
-      if (result.user?.phoneNumber != shopkeeperPhone) {
-        await auth.signOut();
-        await auth.signInAnonymously();
-        throw Exception('यह Shopkeeper नंबर अधिकृत नहीं है');
-      }
-      if (!mounted) return;
-      Navigator.pushReplacement(context,
-        MaterialPageRoute(builder: (_) => const ShopkeeperPanel()));
-    } catch (e) {
-      if (mounted) setState(() { busy = false; message = '$e'; });
+      setState(() => message = '$e');
     }
   }
 
@@ -647,6 +801,8 @@ class _ShopkeeperLoginState extends State<ShopkeeperLogin> {
   }
 }
 
+// SHOPKEEPER DASHBOARD
+
 class ShopkeeperPanel extends StatefulWidget {
   const ShopkeeperPanel({super.key});
 
@@ -677,23 +833,34 @@ class _ShopkeeperPanelState extends State<ShopkeeperPanel> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: name,
-                  decoration: const InputDecoration(labelText: 'सामान का नाम')),
-                TextField(controller: price,
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(labelText: 'सामान का नाम'),
+                ),
+                TextField(
+                  controller: price,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'कीमत ₹')),
-                TextField(controller: stock,
+                  decoration: const InputDecoration(labelText: 'कीमत ₹'),
+                ),
+                TextField(
+                  controller: stock,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'स्टॉक')),
-                TextField(controller: image,
+                  decoration: const InputDecoration(labelText: 'स्टॉक'),
+                ),
+                TextField(
+                  controller: image,
                   decoration: const InputDecoration(
-                    labelText: 'फोटो URL (वैकल्पिक)')),
+                    labelText: 'फोटो URL (वैकल्पिक)',
+                  ),
+                ),
                 DropdownButtonFormField<String>(
                   value: category,
                   decoration: const InputDecoration(labelText: 'कैटेगरी'),
                   items: categories.where((c) => c != 'सभी सामान')
                       .map((c) => DropdownMenuItem(
-                        value: c, child: Text(c))).toList(),
+                        value: c,
+                        child: Text(c),
+                      )).toList(),
                   onChanged: (v) => setD(() => category = v ?? category),
                 ),
               ],
@@ -708,13 +875,18 @@ class _ShopkeeperPanelState extends State<ShopkeeperPanel> {
               onPressed: () async {
                 final p = double.tryParse(price.text);
                 final s = int.tryParse(stock.text);
-                if (name.text.trim().isEmpty || p == null ||
-                    p < 0 || s == null || s < 0) return;
+
+                if (name.text.trim().isEmpty ||
+                    p == null || p < 0 ||
+                    s == null || s < 0) {
+                  return;
+                }
 
                 try {
                   final ref = old == null
                       ? db.collection('products').doc()
                       : db.collection('products').doc(old.id);
+
                   await ref.set({
                     'name': name.text.trim(),
                     'category': category,
@@ -723,6 +895,7 @@ class _ShopkeeperPanelState extends State<ShopkeeperPanel> {
                     'image': image.text.trim(),
                     'updatedAt': FieldValue.serverTimestamp(),
                   }, SetOptions(merge: true));
+
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
                   if (mounted) {
@@ -758,6 +931,7 @@ class _ShopkeeperPanelState extends State<ShopkeeperPanel> {
         ],
       ),
     );
+
     if (ok == true) {
       await db.collection('products').doc(p.id).delete();
     }
@@ -793,13 +967,16 @@ class _ShopkeeperPanelState extends State<ShopkeeperPanel> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          const Text('आपके प्रोडक्ट',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const Text(
+            'आपके प्रोडक्ट',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
           StreamBuilder<QuerySnapshot>(
             stream: db.collection('products').snapshots(),
             builder: (context, s) {
               if (s.hasError) return Text('Product Error: ${s.error}');
               if (!s.hasData) return const CircularProgressIndicator();
+
               return Column(
                 children: s.data!.docs.map((d) {
                   final p = Product.fromDoc(d);
@@ -807,8 +984,14 @@ class _ShopkeeperPanelState extends State<ShopkeeperPanel> {
                     child: ListTile(
                       leading: p.image.isEmpty
                           ? const Icon(Icons.inventory_2, color: green)
-                          : Image.network(p.image, width: 45, height: 45,
-                              fit: BoxFit.cover),
+                          : Image.network(
+                              p.image,
+                              width: 45,
+                              height: 45,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.image_not_supported),
+                            ),
                       title: Text(p.name),
                       subtitle: Text('₹${p.price} • स्टॉक ${p.stock}'),
                       trailing: Wrap(
@@ -830,14 +1013,17 @@ class _ShopkeeperPanelState extends State<ShopkeeperPanel> {
             },
           ),
           const Divider(height: 30),
-          const Text('ऑर्डर मैनेजमेंट',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const Text(
+            'ऑर्डर मैनेजमेंट',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
           StreamBuilder<QuerySnapshot>(
             stream: db.collection('orders')
                 .orderBy('createdAt', descending: true).snapshots(),
             builder: (context, s) {
               if (s.hasError) return Text('Order Error: ${s.error}');
               if (!s.hasData) return const CircularProgressIndicator();
+
               return Column(
                 children: s.data!.docs.map((d) {
                   final x = d.data() as Map<String, dynamic>;
@@ -847,8 +1033,10 @@ class _ShopkeeperPanelState extends State<ShopkeeperPanel> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${x['customerName']} • ₹${x['total']}',
-                            style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text(
+                            '${x['customerName']} • ₹${x['total']}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
                           Text('मोबाइल: ${x['phone']}'),
                           Text('पता: ${x['address']}'),
                           Text('पेमेंट: Cash on Delivery'),
@@ -873,6 +1061,141 @@ class _ShopkeeperPanelState extends State<ShopkeeperPanel> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+// DELIVERY PARTNER DEMO LOGIN
+
+class DeliveryLogin extends StatefulWidget {
+  const DeliveryLogin({super.key});
+
+  @override
+  State<DeliveryLogin> createState() => _DeliveryLoginState();
+}
+
+class _DeliveryLoginState extends State<DeliveryLogin> {
+  final pin = TextEditingController();
+
+  void login() {
+    if (pin.text.trim() == deliveryPin) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const DeliveryPanel()),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('गलत Delivery PIN')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Delivery Partner Login')),
+      body: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          children: [
+            const Icon(Icons.delivery_dining, size: 70, color: green),
+            const Text('Delivery Partner'),
+            TextField(
+              controller: pin,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Delivery PIN'),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: login,
+              child: const Text('Login'),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'डेमो PIN: 2468',
+              style: TextStyle(color: Colors.grey),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// DELIVERY DASHBOARD
+
+class DeliveryPanel extends StatelessWidget {
+  const DeliveryPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Delivery Dashboard'),
+        actions: [
+          IconButton(
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: db.collection('orders')
+            .where('status', whereIn: [
+              'स्वीकार किया',
+              'तैयार है',
+              'डिलीवरी में',
+            ]).snapshots(),
+        builder: (context, s) {
+          if (s.hasError) {
+            return Center(child: Text('Delivery Error: ${s.error}'));
+          }
+          if (!s.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (s.data!.docs.isEmpty) {
+            return const Center(child: Text('अभी कोई डिलीवरी नहीं है'));
+          }
+
+          return ListView(
+            padding: const EdgeInsets.all(12),
+            children: s.data!.docs.map((d) {
+              final x = d.data() as Map<String, dynamic>;
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${x['customerName']} • ₹${x['total']}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text('मोबाइल: ${x['phone']}'),
+                      Text('पता: ${x['address']}'),
+                      Text('स्टेटस: ${x['status']}'),
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        onPressed: () async {
+                          await db.collection('orders')
+                              .doc(d.id)
+                              .update({'status': 'डिलीवर हो गया'});
+                        },
+                        child: const Text('डिलीवरी पूरी करें'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          );
+        },
       ),
     );
   }
