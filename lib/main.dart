@@ -7,7 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 const green = Color(0xFF176B4D);
 const darkGreen = Color(0xFF104B37);
 const orange = Color(0xFFFF8A32);
-const cream = Color(0xFFF5F8F5;
+const cream = Color(0xFFF5F8F5);
 
 // अपना अधिकृत Shopkeeper नंबर डालें।
 const shopkeeperPhone = '+918573962726';
