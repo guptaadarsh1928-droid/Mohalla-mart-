@@ -1,6 +1,8 @@
+
 name: mohalla_mart
 description: Mohalla Mart Grocery Delivery App
 publish_to: 'none'
+
 version: 1.0.0+1
 
 environment:
@@ -9,15 +11,17 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
   firebase_core: ^4.2.1
   firebase_auth: ^6.1.2
   cloud_firestore: ^6.1.0
-  firebase_storage: ^13.0.4
-  image_picker: ^1.1.2
-  
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
+
   flutter_lints: ^4.0.0
 
 flutter:
