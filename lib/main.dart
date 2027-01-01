@@ -10,7 +10,7 @@ const orange = Color(0xFFFF8A32);
 const cream = Color(0xFFF5F8F5;
 
 // अपना अधिकृत Shopkeeper नंबर डालें।
-const shopkeeperPhone = '+91XXXXXXXXXX';
+const shopkeeperPhone = '+918573962726';
 
 // Delivery PIN का शुरुआती डेमो PIN।
 const deliveryPin = '2468';
